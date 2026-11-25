@@ -1,0 +1,7 @@
+# Session 47 — appointment form consistency and final 20-pass verification
+
+2026-11-25: owner supplied a screenshot of the appointment form and explicitly requested fixing its inconsistent design. The owner additionally requested 20 verification passes with different approaches across the entire site, fixes for layout/text/behavior/persistence defects, and publication of the finished version.
+
+Starting revision: `9d1bebb`, clean and synchronized with origin/main. Preserve Mediheal's established tokens, identity, fields and booking workflow. The owner's page-specific design instruction authorizes replacing the appointment form's legacy geometry with the existing product's form vocabulary. Keep all other visual changes tied to demonstrated defects. Use isolated headless contexts and synthetic storage; no desktop mouse or owner's browser.
+
+Complete and record 20 distinct approaches: visual inventory; wide-screen composition; desktop alignment; laptop clipping; tablet reflow; phone layout; small-screen/zoom stress; typography; long/missing content; form validation; keyboard/focus; accessibility/contrast; control outcomes; role/navigation scope; patient identity/portal; clinical records; laboratory/pharmacy; financial workflows; workforce/payroll; persistence/integrity/failure recovery. Fix findings and repeat affected checks before final publication. Evidence will live in `C:/Users/nekoc/mediheal-final-20-2026-11-25`; the final report will name every pass and its actual scope/results.
