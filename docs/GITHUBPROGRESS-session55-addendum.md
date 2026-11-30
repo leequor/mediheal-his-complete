@@ -13,3 +13,7 @@
 ## Results
 
 Audit in progress.
+
+### Continuation — 2026-11-30 18:13 +08:00
+
+Resume verification before further UI edits. Current confirmed signals: focused finance sweep now 41/41; the broad batch has three harness/configuration failures to classify, plus two old QA scripts using role/page assumptions that do not match the current role gates. Independent visual review confirmed the department and lab responsive geometry fixes; a separate contrast concern remains under review. Keep the preview local and preserve all existing work.
