@@ -302,7 +302,7 @@
   }
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
 
   function reset() { HIS.store.remove(KEY); return state(); }

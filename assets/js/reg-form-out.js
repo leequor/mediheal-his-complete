@@ -29,11 +29,11 @@
   // r = required: red asterisk (#e05252) after the label. Every label is Inter SemiBold 13 #0e2a3f (get_styled_text_segments on 420:1624).
   const SECS = [
     { top: 334.2, h: 565.8, icon: 'user', title: 'Personal Information', sub: 'Basic identity and contact details of the patient', sw: 276.8, rows: [
-      { c: 3, h: 93.6, f: [{ k: 'first', l: 'First Name', r: 1, ph: 'Enter first name' }, { k: 'mi', l: 'Middle Initial', ph: 'e.g. R', hint: 'Optional' }, { k: 'last', l: 'Last Name', r: 1, ph: 'Enter last name' }] },
-      { c: 3, h: 67.6, f: [{ k: 'gender', l: 'Gender', r: 1, sel: GENDER }, { k: 'dob', l: 'Date of Birth', r: 1, ph: 'dd/mm/yyyy' }, { k: 'civil', l: 'Civil Status', sel: CIVIL }] },
-      { c: 3, h: 67.6, f: [{ k: 'blood', l: 'Blood Type', sel: BLOOD }, { k: 'phone', l: 'Phone Number', r: 1, ph: '+63 9XX XXX XXXX' }, { k: 'email', l: 'Email Address', ph: 'example@example.com' }] },
-      { c: 2, h: 67.6, f: [{ k: 'street', l: 'Street Address', ph: 'House no., street, barangay' }, { k: 'city', l: 'City', ph: 'Enter city' }] },
-      { c: 2, h: 67.6, f: [{ k: 'prov', l: 'Province', ph: 'Enter province' }, { k: 'zip', l: 'ZIP Code', ph: 'Enter ZIP code' }] }
+      { c: 4, h: 93.6, f: [{ k: 'last', l: 'Last Name', r: 1, ph: 'e.g. Dela Cruz' }, { k: 'first', l: 'First Name', r: 1, ph: 'e.g. Juan' }, { k: 'middle', l: 'Middle Name', ph: 'e.g. Santos', hint: 'Optional' }, { k: 'suffix', l: 'Suffix', ph: 'Jr., Sr., III', hint: 'Optional' }] },
+      { c: 3, h: 67.6, f: [{ k: 'gender', l: 'Sex', r: 1, sel: GENDER }, { k: 'dob', l: 'Date of Birth', r: 1, ph: 'dd/mm/yyyy' }, { k: 'civil', l: 'Civil Status', sel: CIVIL }] },
+      { c: 3, h: 67.6, f: [{ k: 'blood', l: 'Blood Type', sel: BLOOD }, { k: 'phone', l: 'Phone Number', r: 1, ph: 'e.g. 0917 123 4567' }, { k: 'email', l: 'Email Address', ph: 'example@example.com' }] },
+      { c: 2, h: 67.6, f: [{ k: 'street', l: 'House No. / Street', ph: 'e.g. 12 Mabini Street' }, { k: 'brgy', l: 'Barangay', ph: 'e.g. Barangay San Roque' }] },
+      { c: 3, h: 67.6, f: [{ k: 'city', l: 'City / Municipality', ph: 'e.g. Quezon City' }, { k: 'prov', l: 'Province', ph: 'Start typing, e.g. Cebu', list: HIS.provinces }, { k: 'zip', l: 'ZIP Code', ph: 'e.g. 1103', zip: 1 }] }
     ] },
     { top: 920, h: 525, icon: 'heart', title: 'Health History & Reason', sub: 'Medical background and the reason for this registration', sw: 327.8, rows: [
       { c: 2, h: 191.6, f: [{ k: 'cond', l: 'Existing Conditions / Allergies', ta: 1, ph: 'e.g. Hypertension, diabetic, penicillin allergy...', hint: 'Past illnesses, chronic conditions, known allergies' }, { k: 'reason', l: 'Reason for Registration', r: 1, ta: 1, ph: 'Describe the main complaint or purpose of visit' }] },
@@ -47,11 +47,11 @@
     ] },
     { top: 2041.2, h: 277, icon: 'phone', title: 'Emergency Contact', sub: 'Person to notify in case of an emergency', sw: 241, rows: [
       { c: 3, h: 67.6, f: [{ k: 'efirst', l: 'First Name', ph: 'Enter first name' }, { k: 'elast', l: 'Last Name', ph: 'Enter last name' }, { k: 'erel', l: 'Relationship', ph: 'e.g. Spouse, Parent' }] },
-      { c: 3, h: 67.6, f: [{ k: 'ephone', l: 'Contact Number', ph: '+63 9XX XXX XXXX' }] }
+      { c: 3, h: 67.6, f: [{ k: 'ephone', l: 'Contact Number', ph: 'e.g. 0917 123 4567' }] }
     ] },
     { top: 2338.2, h: 277, icon: 'shield', title: 'PhilHealth & Insurance', sub: 'Coverage details used when billing this patient', sw: 241, rows: [
       { c: 3, h: 67.6, f: [{ k: 'phid', l: 'PhilHealth ID Number', ph: 'XX-XXXXXXXXX-X' }, { k: 'mtype', l: 'Member Type', ph: 'Member, Dependent, Senior, PWD' }, { k: 'hmo', l: 'HMO / Insurance Provider', ph: 'e.g. Maxicare (optional)' }] },
-      { c: 3, h: 67.6, f: [{ k: 'policy', l: 'Policy / Card Number', ph: 'Enter policy or card number (optional)' }] }
+      { c: 3, h: 67.6, f: [{ k: 'policy', l: 'Policy / Card Number', ph: 'Enter policy or card number (optional)' }, { k: 'scid', l: 'Senior Citizen / PWD ID', ph: 'OSCA or PWD ID no. (optional)' }] }
     ] }
   ];
   const ALL = SECS.flatMap(s => s.rows.flatMap(r => r.f));
@@ -60,7 +60,8 @@
     let h = "<div class='rf-f'><span class='rf-l'>" + f.l + (f.r ? '<i>*</i>' : '') + '</span>';
     if (f.sel) h += "<div class='rf-ctl rf-sel' id='f-" + f.k + "' data-k='" + f.k + "'></div>";
     else if (f.ta) h += "<textarea class='rf-ctl' id='f-" + f.k + "' maxlength='500' aria-label='" + f.l + "' placeholder=\"" + f.ph + "\"></textarea><div class='rf-cc' id='cc-" + f.k + "'>0/500</div>";
-    else h += "<input class='rf-ctl' id='f-" + f.k + "' aria-label='" + f.l + "' placeholder='" + f.ph + "' autocomplete='off'>";
+    else h += "<input class='rf-ctl' id='f-" + f.k + "' aria-label='" + f.l + "' placeholder='" + f.ph + "' autocomplete='off'" + (f.list ? " list='dl-" + f.k + "'" : '') + (f.zip ? " inputmode='numeric' maxlength='4'" : '') + '>' +
+      (f.list ? "<datalist id='dl-" + f.k + "'>" + f.list.map(o => "<option value='" + o + "'>").join('') + '</datalist>' : '');
     if (f.hint) h += "<div class='rf-hint" + (f.ta ? ' t' : '') + "'>" + f.hint + '</div>';
     return h + '</div>';
   };
@@ -100,15 +101,16 @@
   const val = k => sels[k] ? sels[k].value : $('f-' + k).value.trim();
   const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
   const patientName = () => {
-    const mi = val('mi').replace(/\./g, '').slice(0, 1).toUpperCase();
-    return [val('first'), mi ? mi + '.' : '', val('last')].filter(Boolean).join(' ');
+    // Filipino display order: First, middle initial, Last, Suffix (Juan S. Dela Cruz Jr.).
+    const mi = val('middle').replace(/\./g, '').slice(0, 1).toUpperCase();
+    return [val('first'), mi ? mi + '.' : '', val('last'), val('suffix')].filter(Boolean).join(' ');
   };
   const fmtTime = s => { const m = /^(\d{1,2}):(\d{2})\s?(AM|PM)$/i.exec(s); return m ? (+m[1]) + ':' + m[2] + ' ' + m[3].toUpperCase() : s; };
   function sum() {
     const n = patientName();
-    $('s-av').textContent = n ? initials(n) : '?';
+    $('s-av').textContent = n ? ((val('first')[0] || '') + (val('last')[0] || '')).toUpperCase() || initials(n) : '?';
     $('s-name').textContent = n || 'New patient';
-    $('s-meta').textContent = 'Outpatient \u00b7 Gender ' + (val('gender') || '\u2014');
+    $('s-meta').textContent = 'Outpatient \u00b7 Sex ' + (val('gender') || '\u2014');
     const set = (id, v) => { const e = $(id); e.textContent = v || '\u2014'; e.classList.toggle('v', !!v); };
     set('s-dept', val('dept')); set('s-doc', val('doctor')); set('s-appt', val('atype'));
     set('s-sched', [val('adate'), val('atime')].filter(Boolean).join(' \u00b7 '));
@@ -152,6 +154,7 @@
       else if (f.k === 'atime' && !TIME.test(v)) bad(el); // added rule: h:mm AM/PM
     });
     if (val('email') && !/^\S+@\S+\.\S+$/.test(val('email'))) bad($('f-email'));
+    if (val('zip') && !/^\d{4}$/.test(val('zip'))) bad($('f-zip')); // Philippine ZIP codes are four digits
     if (first) {
       const target = first.querySelector ? (first.querySelector('button') || first) : first;
       target.focus(); first.scrollIntoView({ block: 'center' });
@@ -168,10 +171,10 @@
     // PT-99214/PT-99215/PT-99220 records that are not in HIS.patients, so "regmax + 1" reuses a live MRN.
     const maxId = Math.max.apply(null, [99999].concat(HIS.patients.map(p => +p.id.slice(3)), extra.map(p => +p.id.slice(3))));
     const rec = {
-      name: patientName(), id: 'PT-' + (maxId + 1), age, type: 'Outpatient', dept: val('dept'), doctor: val('doctor'),
-      registered: HIS.fmtShort(today) + ' \u00b7 ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      name: patientName(), first: val('first'), middle: val('middle'), last: val('last'), suffix: val('suffix'), id: 'PT-' + (maxId + 1), age, type: 'Outpatient', dept: val('dept'), doctor: val('doctor'),
+      registered: HIS.fmtShort(today) + ' \u00b7 ' + HIS.format.time(new Date()),
       status: 'Waiting', attention: true, // waiting patients count as Needs Attention (same as the seeded Waiting row)
-      details: { gender: val('gender'), dob: val('dob'), civil: val('civil'), blood: val('blood'), phone: val('phone'), email: val('email'), street: val('street'), city: val('city'), province: val('prov'), zip: val('zip'),
+      details: { gender: val('gender'), dob: val('dob'), civil: val('civil'), blood: val('blood'), phone: val('phone'), email: val('email'), street: val('street'), barangay: val('brgy'), city: val('city'), province: val('prov'), zip: val('zip'), seniorPwdId: val('scid'),
         conditions: val('cond'), reason: val('reason'), notes: val('notes'),
         appointment: { type: val('atype'), date: val('adate'), time: fmtTime(val('atime')) },
         vitals: { bp: val('bp'), temp: val('temp'), weight: val('wt'), height: val('ht') },
@@ -181,9 +184,19 @@
     // Same duplicate guard as the inpatient form: a namesake on the same birth date is asked, not blocked.
     const save = (attention) => {
       rec.attention = attention;
-      const saved = HIS.registry.register(rec);
-      if (!saved.ok) { HIS.kit.toast(saved.error); return; }
+      const saved = HIS.store.transaction(() => {
+        const registered = HIS.registry.register(rec);
+        if (!registered.ok) return registered;
+        const day = parseDMY(val('adate')), clock = /^(\d{1,2}):(\d{2})\s?(AM|PM)$/i.exec(val('atime'));
+        const date = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
+        const time = String((Number(clock[1]) % 12) + (clock[3].toUpperCase() === 'PM' ? 12 : 0)).padStart(2, '0') + ':' + clock[2];
+        return HIS.appointmentStore.create({ pt: registered.patient.id, patient: registered.patient.name, doctor: val('doctor'), kind: val('atype'), status: 'Pending',
+          date: date, time: time, when: HIS.fmtShort(day) + ' \u2022 ' + fmtTime(val('atime')),
+          patientInfo: { phone: val('phone'), email: val('email'), notes: val('reason') } });
+      });
+      if (!saved.ok) { HIS.kit.toast(saved.error); return false; }
       location.href = 'registration.html'; // Figma 420:1728 -> 23:2285
+      return true;
     };
     const dup = HIS.registry.duplicatesAcross({ last: val('last'), dob: val('dob'), name: rec.name, mobile: val('phone') });
     if (dup.probable.length) { askDuplicate(dup.probable[0], () => save(true)); return; }
@@ -196,7 +209,7 @@
       sub: HIS.kit.esc(existing.name) + ' \u00b7 ' + HIS.kit.esc(existing.id) + ' has the same last name and date of birth.',
       body: '<p class="dup-note">Registering again creates a second chart, a second MRN and a second bill for the same person. Open the existing record instead, unless this is a different patient who happens to share the name and birth date.</p>',
       saveLabel: 'Register anyway',
-      onSave: () => { proceed(); return true; }
+      onSave: () => proceed()
     });
   };
 

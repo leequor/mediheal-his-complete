@@ -40,7 +40,18 @@
 
   // ---- persistence (localStorage, own key; never touches mh_regs_extra / mh_appts_extra) ----
   function loadAll() { return HIS.store.get(KEY, {}); }
-  function persist(fn) { var all = loadAll(), r = all[id] || (all[id] = {}); fn(r); HIS.store.set(KEY, all); }
+  function persist(fn) { var all = loadAll(), r = all[id] || (all[id] = {}); fn(r); return HIS.store.set(KEY, all); }
+  function saveFields(fields, change) {
+    return HIS.store.transaction(function () {
+      var result = change();
+      if (!result.ok) return result;
+      if (!persist(function (r) {
+        r.v = r.v || [];
+        fields.forEach(function (field) { r.v = r.v.filter(function (x) { return !(x[0] === field[0] && x[1] === field[1]); }); r.v.push(field); });
+      })) return { ok: false, error: 'The patient record could not be saved. Please retry.' };
+      return result;
+    });
+  }
   function sv(t, i, v) {
     setV(t, i, v);
     persist(function (r) { r.v = (r.v || []).filter(function (x) { return !(x[0] === t && x[1] === i); }); r.v.push([t, i, v]); });
@@ -66,7 +77,7 @@
     if (kind === 'edit') return { title: 'Edit patient details', sub: sub(), ok: 'Save changes', f: [
       ['Phone number', getV('Contact & Address', 0)], ['Email address', getV('Contact & Address', 1)],
       ['Emergency contact', getV('Emergency Contact', 0)], ['Emergency contact number', getV('Emergency Contact', 2)],
-      ['Street address', getV('Contact & Address', 2)], ['Existing conditions', getV('Health History & Reason', 0)]] };
+      ['Street address', (((HIS.registry.byId(id) || {}).address) || {}).street || ''], ['Existing conditions', getV('Health History & Reason', 0)]] };
     if (kind === 'transfer') return { title: 'Transfer patient', sub: sub(), ok: 'Confirm transfer', f: [
       ['Transfer to department', 'General Medicine'], ['Receiving doctor', 'Dr. Yumie Pasiol'], ['Ward', 'General Medicine Ward'], ['Bed number', isG ? 'G-14' : ''],
       ['Reason for transfer', isG ? 'Cardiac work-up complete; continue care in General Medicine' : ''],
@@ -112,10 +123,10 @@
       bad = [flag(0, !val(0)), flag(1, val(1) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val(1)))];
       if (bad[0] || bad[1]) { toast(bad[0] ? 'Phone number is required' : 'Enter a valid email address'); return; }
       var patient = HIS.registry.byId(id);
-      var saved = HIS.registry.update(id, { mobile: val(0), email: val(1), address: Object.assign({}, patient.address, { street: val(4) }), emergency: Object.assign({}, patient.emergency, { name: val(2), mobile: val(3) }), conditions: val(5) });
+      var fields = [['Contact & Address', 0, val(0)], ['Contact & Address', 1, val(1)], ['Contact & Address', 2, val(4)], ['Emergency Contact', 0, val(2)], ['Emergency Contact', 2, val(3)], ['Health History & Reason', 0, val(5)]];
+      var saved = saveFields(fields, function () { return HIS.registry.update(id, { mobile: val(0), email: val(1), address: Object.assign({}, patient.address, { street: val(4) }), emergency: Object.assign({}, patient.emergency, { name: val(2), mobile: val(3) }), conditions: val(5) }); });
       if (!saved.ok) { toast(saved.error); return; }
-      sv('Contact & Address', 0, val(0)); sv('Contact & Address', 1, val(1)); sv('Contact & Address', 2, val(4));
-      sv('Emergency Contact', 0, val(2)); sv('Emergency Contact', 2, val(3)); sv('Health History & Reason', 0, val(5));
+      fields.forEach(function (field) { setV(field[0], field[1], field[2]); });
       close(); toast('Patient details saved');
     } else if (k === 'transfer') {
       if (!HIS.rbac.can('admission')) { toast('This account cannot transfer patients.'); return; }
@@ -123,10 +134,9 @@
       if (bad.indexOf(true) > -1) { toast('Fill in the department, doctor, ward and bed'); return; }
       var admission = HIS.admissions.activeForPatient(id);
       if (!admission) { toast('This patient has no active admission. Admit them through Admissions first.'); return; }
-      var moved = HIS.store.transaction(function () { return HIS.admissions.transfer(admission.id, { bedId: val(3), reason: val(4), attending: val(1), note: val(5), at: HIS.admissions.clock().toISOString() }); });
+      var transferFields = [['Admission Details', 0, val(0)], ['Admission Details', 1, val(1)], ['Admission Details', 2, val(2)], ['Admission Details', 3, val(3)]];
+      var moved = saveFields(transferFields, function () { return HIS.admissions.transfer(admission.id, { bedId: val(3), reason: val(4), attending: val(1), note: val(5), at: HIS.admissions.clock().toISOString() }); });
       if (!moved.ok) { toast(moved.error); return; }
-      var dep = moved.admission.dept;
-      sv('Admission Details', 0, dep); sv('Admission Details', 1, val(1)); sv('Admission Details', 2, val(2)); sv('Admission Details', 3, val(3));
       close(); location.reload();
     } else {
       if (!HIS.rbac.can('admission')) { toast('This account cannot discharge patients.'); return; }

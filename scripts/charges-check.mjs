@@ -188,16 +188,19 @@ console.log('\n--- 4. billing screen ---');
     const bill = HIS.billing.bills.filter(b => b.id === 'BL-8801')[0];
     const row = document.querySelector(".bl-row[data-id='BL-8801'] .am");
     document.querySelector(".bl-row[data-id='BL-8801']").click();
+    document.querySelector('#blinv .bl-statement > summary').click();
     const detail = document.getElementById('blinv').innerText;
     return {
       total: HIS.ledger.invoiceAmount(bill),
+      balance: HIS.ledger.balanceOf(bill),
       rowText: row ? row.textContent : null,
       detail,
       chargeCount: HIS.charges.forInvoice('BL-8801').filter(c => c.status !== 'void').length
     };
   });
   const money = n => '\u20b1' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  ok('the invoice row shows the charge-inclusive total', r.rowText && r.rowText.indexOf(money(r.total)) > -1, r.rowText + ' vs ' + money(r.total));
+  ok('the invoice row shows the charge-inclusive balance due', r.rowText && Number(r.rowText.replace(/[^\d.-]/g, '')) === r.balance, r.rowText + ' vs ' + money(r.balance));
+  ok('the statement retains the charge-inclusive total', r.detail.includes(money(r.total)), money(r.total));
   ok('the detail lists the laboratory charge', /CBC with platelet count/.test(r.detail), r.detail.slice(0, 120));
   ok('the detail lists the pharmacy charge', /Aspirin/.test(r.detail));
   ok('the detail totals the charges separately', /Charges raised/.test(r.detail));

@@ -58,7 +58,7 @@
     "<button class='burger' id='burger' aria-label='Open menu' aria-expanded='false'><i></i><i></i><i></i></button>" +
     "<img class='logo' src='assets/img/logo-large.png' data-fallback='assets/img/logo-mark.png' alt=''>" +
     "<span class='brand'>MediHeal</span>" +
-    "<div class='hd-date'>" + svg('calendar', 18) + '<span>' + HIS.fmtShort(HIS.today) + '</span></div>' +
+    "<div class='hd-date'>" + svg('calendar', 18) + '<span>' + HIS.fmtShort(HIS.today) + '<small>Sample day · PHT (UTC+8)</small></span></div>' +
     "<button class='bell' aria-label='Notifications'>" + svg('bell', 20) + '<b style="display:none"></b></button>' +
     "<div class='sep'></div>" +
     "<div class='profile' id='profile' role='button' tabindex='0' aria-haspopup='dialog' aria-expanded='false' aria-label='Account: " + u.name + ", " + u.title + "'>" +
@@ -84,6 +84,9 @@
     "<div class='dr-contact'>" + HIS.contact.email + '<br>' + HIS.contact.phone + '</div>' +
     '</div>' +
     '</div></aside>');
+  document.body.insertAdjacentHTML('afterbegin', "<a class='skip-link' href='#stage'>Skip to main content</a>");
+  const main = document.querySelector('.stage');
+  if (main) { main.setAttribute('role', 'main'); main.tabIndex = -1; }
   document.querySelectorAll('img[data-fallback]').forEach(i => i.addEventListener('error', () => { i.src = i.dataset.fallback; }, { once: true }));
   document.querySelectorAll('img[data-hide]').forEach(i => i.addEventListener('error', () => i.remove(), { once: true }));
   const toggle = open => {
@@ -99,7 +102,7 @@
   // Sign out clears the demo session before leaving, so Back cannot reveal a protected page.
   ['drExit', 'drOut'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.addEventListener('click', e => { e.preventDefault(); HIS.auth.signOut(); location.replace('index.html'); });
+    if (el) el.addEventListener('click', e => { e.preventDefault(); if (HIS.auth.signOut().ok === false) return; location.replace('index.html'); });
   });
 })();
 
@@ -219,7 +222,7 @@
     if (slipBtn) { setOpen(false); openSlip(HIS.auth.account()); return; }
     const b = e.target.closest('[data-act="signout"]');
     if (b) {
-      HIS.auth.signOut();
+      if (HIS.auth.signOut().ok === false) return;
       location.replace('index.html');
       return;
     }
@@ -234,10 +237,11 @@
       sub: 'Puts the sample patients, invoices and staff back as they were. Registrations and appointments entered at the front desk are kept.',
       body: "<p style='margin:12px 0 0;color:#6f8890;font-size:13px'>You stay signed in. This cannot be undone.</p>",
       saveLabel: 'Reset data',
-      onSave: function () {
+      onSave: function (values, error) {
         // No includeOwner: the demo's own records go back to the seed, but intake written by a person
         // (registrations, appointments) is not thrown away by pressing a reset button.
-        HIS.store.reset();
+        var result = HIS.store.reset();
+        if (!result.ok) { error.textContent = result.error; return false; }
         location.reload();
       }
     });
@@ -456,9 +460,10 @@
   // Shape: { v: 2, by: { role: [id, ...] } }. A pre-M13 array of indexes is discarded, because row
   // indexes are no longer stable once the list is derived per role.
   let saved = HIS.store.get(KEY, null);
-  if (!saved || Array.isArray(saved) || saved.v !== 2 || typeof saved.by !== 'object') saved = { v: 2, by: {} };
-  const readFor = role => (saved.by[role] = saved.by[role] || []);
-  const save = () => { HIS.store.set(KEY, saved); };
+  if (!saved || Array.isArray(saved) || saved.v !== 2 || !saved.by || typeof saved.by !== 'object' || Array.isArray(saved.by)) saved = { v: 2, by: {} };
+  const readFor = role => (saved.by[role] = Array.isArray(saved.by[role]) ? saved.by[role] : []);
+  const latestReadState = () => { const s = HIS.store.get(KEY, null); return s && s.v === 2 && s.by && typeof s.by === 'object' && !Array.isArray(s.by) ? s : { v: 2, by: {} }; };
+  const save = next => { if (!HIS.store.set(KEY, next)) return false; saved = next; return true; };
 
   const css = document.createElement('style');
   css.textContent =
@@ -534,7 +539,10 @@
     const built = build();
     if (b.dataset.act === 'close') { setOpen(false); bell.focus(); return; }
     if (b.dataset.act === 'all') {
-      saved.by[built.role] = built.items.map(x => x.id); save(); render(); return;
+      const next = latestReadState();
+      next.by[built.role] = built.items.map(x => x.id);
+      if (save(next)) render();
+      return;
     }
     if (b.dataset.n != null) {
       const item = built.items[+b.dataset.n];
@@ -542,7 +550,11 @@
       // Marking read and doing the work are two different things. This marks the notification read
       // and takes the user to the record; the record's own state is untouched until they act on it.
       const read = readFor(built.role);
-      if (read.indexOf(item.id) < 0) { read.push(item.id); save(); }
+      if (read.indexOf(item.id) < 0) {
+        const next = latestReadState();
+        next.by[built.role] = Array.from(new Set((Array.isArray(next.by[built.role]) ? next.by[built.role] : []).concat(item.id)));
+        if (!save(next)) return;
+      }
       if (item.page) { location.href = item.page; return; }
       render();
     }

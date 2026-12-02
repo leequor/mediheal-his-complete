@@ -30,8 +30,9 @@
     if (!raw) return null;
     try {
       var s = JSON.parse(raw);
-      if (!s || !s.userId || !s.expiresAt) return null;
-      if (new Date(s.expiresAt).getTime() <= Date.now()) return null; // expired
+      if (!s || typeof s.userId !== 'string' || !s.userId || typeof s.expiresAt !== 'string') return null;
+      var expires = new Date(s.expiresAt).getTime();
+      if (!Number.isFinite(expires) || expires <= Date.now()) return null;
       return s;
     } catch (e) { return null; }
   }
@@ -46,17 +47,28 @@
   function isSignedIn() { return !!account(); }
 
   function clear() {
-    try { localStorage.removeItem(LS); } catch (e) { /* blocked */ }
-    try { sessionStorage.removeItem(SS); } catch (e) { /* blocked */ }
+    var cleared = true;
+    try { if (localStorage.getItem(LS) !== null) localStorage.removeItem(LS); } catch (e) { cleared = false; }
+    try { if (sessionStorage.getItem(SS) !== null) sessionStorage.removeItem(SS); } catch (e) { cleared = false; }
+    return cleared;
   }
 
   function persist(session, remember) {
     var raw = JSON.stringify(session);
-    clear();
+    var target, other, key, otherKey, previous, written = false;
     try {
-      if (remember) localStorage.setItem(LS, raw);
-      else sessionStorage.setItem(SS, raw);
-    } catch (e) { /* storage blocked: session stays in memory for this page only */ }
+      target = remember ? localStorage : sessionStorage;
+      other = remember ? sessionStorage : localStorage;
+      key = remember ? LS : SS;
+      otherKey = remember ? SS : LS;
+      previous = target.getItem(key);
+      target.setItem(key, raw); written = true;
+      if (other.getItem(otherKey) !== null) other.removeItem(otherKey);
+    } catch (e) {
+      if (written) { try { if (previous === null) target.removeItem(key); else target.setItem(key, previous); } catch (rollbackError) { /* sign-in remains a reported failure */ } }
+      return false;
+    }
+    return true;
   }
 
   // Resolve a set of credentials. Returns a discriminated result so the UI can show a precise
@@ -87,7 +99,7 @@
       at: new Date().toISOString(), expiresAt: new Date(Date.now() + ttl).toISOString(),
       remember: !!remember
     };
-    persist(session, remember);
+    if (!persist(session, remember)) return { ok: false, code: 'storage-unavailable', message: 'Your sign-in could not be saved. Allow browser storage or free some space, then try again.' };
     HIS.accounts.touchLogin(acct.id);
     if (window.HIS.audit) {
       HIS.audit.append({
@@ -109,7 +121,11 @@
 
   function signOut() {
     var a = account();
-    clear();
+    if (!clear()) {
+      var error = 'Sign-out could not be confirmed because browser storage is unavailable. Keep this device private and retry before leaving.';
+      document.dispatchEvent(new CustomEvent('his:storage-error', { detail: error }));
+      return { ok: false, error: error };
+    }
     // Shared records already persist in localStorage. Ending a session must not rewrite them.
     if (window.HIS.audit && a) {
       HIS.audit.append({
@@ -117,6 +133,7 @@
         what: 'Signed out', entity: 'session:' + a.email, before: 'active', after: 'ended'
       });
     }
+    return { ok: true };
   }
 
   // Where a freshly signed-in account should land.

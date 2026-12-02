@@ -12,10 +12,7 @@
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
     try {
-      return d.toLocaleString('en-PH', {
-        timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric',
-        hour: 'numeric', minute: '2-digit', hour12: true
-      });
+      return HIS.format.dateTime(iso);
     } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
   }
 
@@ -33,8 +30,9 @@
 
   function change(r) {
     if (r.before == null && r.after == null) return '<span class="mu">\u2014</span>';
-    var b = r.before == null ? '\u2014' : String(r.before);
-    var a = r.after == null ? '\u2014' : String(r.after);
+    var b = r.before == null ? '\u2014' : typeof r.before === 'object' ? JSON.stringify(r.before, null, 2) : String(r.before);
+    var a = r.after == null ? '\u2014' : typeof r.after === 'object' ? JSON.stringify(r.after, null, 2) : String(r.after);
+    if (b.length + a.length > 100 || /\n/.test(b + a)) return "<details class='info-change'><summary>View changes</summary><dl><dt>Before</dt><dd><pre tabindex='0' aria-label='Previous value'>" + esc(b) + "</pre></dd><dt>After</dt><dd><pre tabindex='0' aria-label='Updated value'>" + esc(a) + '</pre></dd></dl></details>';
     return "<span class='ad-arrow'><span>" + esc(b) + "</span><span class='to'>\u2192</span><span>" + esc(a) + '</span></span>';
   }
 

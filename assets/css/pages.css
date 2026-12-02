@@ -51,6 +51,8 @@
 .rrow .ini{width:34px;height:34px;border-radius:50%;background:#e6f2fb;color:#1c6d9c;display:grid;place-items:center;font:600 10px var(--font-inter);flex:none}
 .rrow .pt b{display:block;font:700 14px/18.2px var(--font-inter);color:#1c2b30}
 .rrow .pt small{display:block;margin-top:2px;font:400 11px/14.4px var(--font-inter);color:#6f8890}
+.dc-who .prio,.dc-event .si .prio{display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:#fdf0d9;color:#7a4f0e;font:600 12px/16px var(--font-inter);white-space:nowrap}
+.rrow .pt .prio{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#fdf0d9;color:#7a4f0e;font:600 12px/16px var(--font-inter);white-space:nowrap}
 .rrow .tx{font:400 13.5px/17.5px var(--font-inter);color:#1c2b30}
 .rrow .dc{font:400 14px/18.3px var(--font-inter);color:#000}
 .go-btn{margin-left:11px;width:30px;height:30px;border-radius:10px;background:#fff;border:1px solid rgba(0,0,0,.15);color:#000;display:grid;place-items:center}

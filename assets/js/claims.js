@@ -90,6 +90,9 @@
     if (!a || !window.HIS.rbac) return '\u2014';
     return (HIS.rbac.ROLES[a.role] || {}).label || a.role;
   }
+  function canManageClaims() {
+    return ['finance', 'superadmin'].indexOf(role()) > -1;
+  }
 
   // ---- seed -----------------------------------------------------------------------------------
   function docsFor(payerType, received) {
@@ -394,25 +397,37 @@
   }
 
   function setDocument(id, index, received) {
+    if (!canManageClaims()) return { ok: false, error: 'Only Billing & Finance or a Super Administrator can update claim documents.' };
     var s = state();
     var claim = s.claims.filter(function (c) { return c.id === id; })[0];
     if (!claim) return { ok: false, error: 'Claim not found.' };
     var d = claim.documents[index];
     if (!d) return { ok: false, error: 'Document not found.' };
-    d.received = !!received;
-    d.receivedAt = received ? new Date().toISOString() : null;
+    var before = !!d.received, after = !!received;
+    if (before === after) return { ok: true, claim: claim, unchanged: true };
+    d.received = after;
+    d.receivedAt = after ? new Date().toISOString() : null;
     save(s);
+    if (window.HIS.audit) HIS.audit.append({
+      who: actor(), role: roleLabel(), what: 'Claim document ' + (after ? 'received' : 'removed') + ' — ' + d.name,
+      entity: 'claim:' + claim.id, before: before ? 'received' : 'missing', after: after ? 'received' : 'missing'
+    });
     return { ok: true, claim: claim };
   }
 
   function addNote(id, text) {
+    if (!canManageClaims()) return { ok: false, error: 'Only Billing & Finance or a Super Administrator can add claim notes.' };
     var s = state();
     var claim = s.claims.filter(function (c) { return c.id === id; })[0];
     if (!claim) return { ok: false, error: 'Claim not found.' };
     if (!String(text || '').trim()) return { ok: false, error: 'Write the note first.' };
     claim.notes = claim.notes || [];
-    claim.notes.push({ at: new Date().toISOString(), by: actor(), text: String(text).trim() });
+    var note = { at: new Date().toISOString(), by: actor(), text: String(text).trim() };
+    claim.notes.push(note);
     save(s);
+    if (window.HIS.audit) HIS.audit.append({
+      who: actor(), role: roleLabel(), what: 'Claim note added', entity: 'claim:' + claim.id, before: null, after: note.text
+    });
     return { ok: true, claim: claim };
   }
 
@@ -453,7 +468,7 @@
   }
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
 
   function reset() { HIS.store.remove(KEY); return state(); }
@@ -465,7 +480,7 @@
     setDocument: setDocument, addNote: addNote, stats: stats,
     seed: seed, reset: reset
   };
-  ["create","transition","addNote"].forEach(function (name) {
+  ["create","transition","setDocument","addNote"].forEach(function (name) {
     if (HIS.claims[name]) HIS.claims[name] = HIS.store.atomic(HIS.claims[name]);
   });
 

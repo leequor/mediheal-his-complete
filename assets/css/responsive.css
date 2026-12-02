@@ -64,8 +64,8 @@
   /* drawer: full-width sheet on small screens */
   .drawer { width: min(430px, 86vw) !important; }
 
-  /* account menu: never wider than the screen */
-  .am-m { width: min(340px, calc(100vw - 24px)) !important; right: 12px !important; top: 62px !important; }
+  /* Keep the account menu out of the header flex flow and overflow clip. */
+  .am-m { position: fixed !important; width: min(340px, calc(100vw - 24px)) !important; right: 12px !important; top: 62px !important; }
   .rb-m { width: min(372px, calc(100vw - 24px)) !important; right: 12px !important; top: 62px !important; }
 
   /* generic dialogs must fit the viewport */
@@ -245,6 +245,10 @@
 @media (max-width: 600px) {
   .stage { padding: 0 14px 32px !important; }
   .ad-kpis { grid-template-columns: 1fr 1fr !important; }
+  /* Keep long currency figures inside each two-column report card at phone width. */
+  body[data-page="reports"] .ad-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  body[data-page="reports"] .ad-kpi { min-width: 0; padding: 16px 12px; }
+  body[data-page="reports"] .ad-kpi .v { font-size: 18px !important; white-space: nowrap; }
   .ad-kpi .v { font-size: 22px !important; }
   .kpi { min-height: 104px; }
   .card-lg { padding: 14px 12px 8px !important; }
@@ -252,11 +256,12 @@
 
 @media (max-width: 380px) {
   .ad-kpis { grid-template-columns: 1fr !important; }
+  body[data-page="reports"] .ad-kpis { grid-template-columns: 1fr !important; }
 }
 
 /* ---- touch targets ----------------------------------------------------- */
 @media (max-width: 1439px) {
-  .burger { width: 40px !important; height: 40px !important; }
+  .burger { position: relative !important; width: 40px !important; height: 40px !important; }
   .burger i { height: 3px !important; }
   .burger i:nth-child(1) { top: 12px !important; width: 24px !important; }
   .burger i:nth-child(2) { top: 19px !important; width: 16px !important; }
@@ -386,7 +391,7 @@
   .pf-tag,
   .at-lbl, .at-meth, .at-m .s, .at-h, .at-r .mt, .at-p,
   .rf-hint, .rf-cc,
-  .f-l, .f-i, .f-in,
+  .f-l, .f-i,
   .ad-th, .ad-count, .ad-foot, .dm-f, .am-f, .rb-f, .nf-rm, .nf-rb,
   .ac-you, .ac-wt small, .ad-tr .mu
   { font-size: 12px !important; line-height: 16px !important; }
@@ -419,65 +424,6 @@
   .ac-av { width: 34px !important; height: 34px !important; }
 }
 @media (max-width: 1439px) { .at-fl, .at-lp { font-size: 12px !important; line-height: 16px !important; } }
-
-/* ============================================================================
-   BILLING (assets/css/billing.css) — .bl-* fixed 1440px coordinates
-   The inner blocks (.bl-tb, .bl-tot, .bl-tr) are already flow/relative, so only
-   the outer column positions need neutralising.
-   ============================================================================ */
-@media (max-width: 1439px) {
-  .bl, .stage.bl { height: auto !important; min-height: 0 !important; }
-  .bl > * { position: static !important; }
-  .bl-title { margin: 20px 0 0 !important; font-size: 26px !important; line-height: 32px !important; white-space: normal !important; }
-  .bl-sub { margin: 4px 0 16px !important; font-size: 13px !important; line-height: 18px !important; white-space: normal !important; }
-
-  .bl-search { position: relative !important; width: 100% !important; height: 44px !important; margin: 0 0 16px !important; box-sizing: border-box; }
-  .bl-search svg { position: absolute !important; left: 14px !important; top: 13px !important; }
-  .bl-search input { position: absolute !important; left: 42px !important; top: 12px !important; width: calc(100% - 58px) !important; height: 20px !important; }
-
-  /* four stat cards stack; they keep the white card, radius and shadow */
-  .bl-stat { position: static !important; width: auto !important; height: auto !important; padding: 14px 16px !important; margin: 0 0 12px !important; display: block !important; }
-  .bl-stat > * { position: static !important; left: auto !important; top: auto !important; white-space: normal !important; }
-  .bl-stat .l { font-size: 13px !important; line-height: 17px !important; }
-  .bl-stat .n { margin-top: 4px !important; font-size: 24px !important; line-height: 29px !important; }
-
-  .bl-lab { position: static !important; margin: 18px 0 8px !important; font-size: 12px !important; }
-  .bl-tab { position: static !important; display: inline-block !important; height: 36px !important; padding: 0 16px !important; margin: 0 8px 8px 0 !important; line-height: 36px !important; }
-  .bl-flt { position: static !important; display: block !important; width: 100% !important; height: 42px !important; margin: 0 0 10px !important; line-height: 42px !important; box-sizing: border-box; }
-
-  .bl-row { position: static !important; width: auto !important; height: auto !important; padding: 12px 16px !important; margin: 0 0 10px !important; display: block !important; }
-  .bl-row > * { position: static !important; left: auto !important; right: auto !important; top: auto !important; white-space: normal !important; }
-  .bl-row .nm { font-size: 14px !important; }
-  .bl-row .m1, .bl-row .m2 { font-size: 12px !important; line-height: 16px !important; margin-top: 2px !important; }
-  .bl-row .bp { display: inline-block !important; margin-top: 8px !important; }
-  .bl-row .am { display: block !important; margin-top: 6px !important; font-size: 15px !important; }
-  .bl-pill { font-size: 12px !important; }
-  .bl-none { position: static !important; width: auto !important; padding: 20px 0 !important; }
-
-  /* invoice panel */
-  .bl-inv { position: static !important; width: auto !important; height: auto !important; padding: 16px !important; margin: 16px 0 !important; }
-  .bl-inv > * { position: static !important; }
-  .bl-ih { position: static !important; width: auto !important; height: auto !important; padding-bottom: 12px !important; }
-  .bl-ih > * { position: static !important; white-space: normal !important; }
-  .bl-ih .t { font-size: 16px !important; }
-  .bl-ih .m, .bl-ih .d { margin-top: 4px !important; font-size: 12px !important; line-height: 17px !important; }
-  .bl-ih .bp { display: inline-block !important; margin-top: 8px !important; }
-
-  .bl-tb { position: static !important; width: auto !important; margin-top: 10px !important; }
-  .bl-tr { position: static !important; height: auto !important; display: grid !important; grid-template-columns: 1fr auto !important; gap: 2px 12px !important; padding: 9px 0 !important; }
-  .bl-tr > * { position: static !important; text-align: left !important; white-space: normal !important; }
-  .bl-tr .c1 { grid-column: 1 / -1; font-weight: 600; }
-  .bl-tr .c2, .bl-tr .c3, .bl-tr .c4 { text-align: right !important; font-size: 12px !important; color: #8aa4b6 !important; }
-  .bl-tr.h { display: none !important; }
-
-  .bl-tot { position: static !important; width: auto !important; margin-top: 12px !important; }
-  .bl-tot div { position: static !important; height: auto !important; display: flex !important; justify-content: space-between !important; gap: 12px; padding: 7px 0 !important; font-size: 13px !important; }
-  .bl-tot div > * { position: static !important; white-space: normal !important; }
-  .bl-tot .gt { padding-top: 10px !important; margin-top: 4px !important; }
-
-  .bl-act { position: static !important; width: auto !important; height: auto !important; display: grid !important; gap: 10px !important; }
-  .bl-btn { position: static !important; width: 100% !important; height: 46px !important; line-height: 46px !important; }
-}
 
 /* ============================================================================
    REGISTRATION + APPOINTMENTS (assets/css/pages.css)
@@ -643,7 +589,7 @@
   .rf-hs { font-size: 12.5px !important; }
 
   /* every field row becomes a single column */
-  .rf-row.c3, .rf-row.c2, .rf-row.c1 { grid-template-columns: 1fr !important; row-gap: 14px !important; }
+  .rf-row.c4, .rf-row.c3, .rf-row.c2, .rf-row.c1 { grid-template-columns: 1fr !important; row-gap: 14px !important; }
   .rf-f { min-width: 0; }
   .rf-l { height: auto !important; white-space: normal !important; font-size: 13px !important; }
   .rf-ctl {
@@ -655,10 +601,15 @@
     font-size: 15px !important;
   }
   input.rf-ctl { padding: 0 13px !important; }
+  input.rf-ctl.has-cal { padding-left: 28px !important; }
   textarea.rf-ctl { height: 110px !important; }
   .rf-hint, .rf-cc { font-size: 12px !important; }
   .rf-sum { position: static !important; width: auto !important; margin: 0 0 16px !important; padding: 16px !important; }
   .rf-sum > * { position: static !important; }
+  .rf-sum .rf-pb { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 2px 12px; height: auto; padding: 12px; margin: 12px 0; }
+  .rf-pb > * { position: static !important; white-space: normal !important; min-width: 0; }
+  .rf-pb i { grid-row: span 2; width: 40px !important; height: 40px !important; }
+  .rf-pb b, .rf-pb small { grid-column: 2; }
   .rf-actions { position: static !important; display: grid !important; gap: 10px !important; margin: 0 0 24px !important; }
   .rf-actions > * { width: 100% !important; }
 }
@@ -715,42 +666,9 @@
    APPOINTMENT FORM + CONFIRMATION (assets/css/forms.css) — .f-* and .c-*
    ============================================================================ */
 @media (max-width: 1439px) {
-  .stage > .f-card, .f-card, .c-card {
-    position: static !important;
-    left: auto !important;
-    top: auto !important;
-    width: auto !important;
-    height: auto !important;
-    padding: 20px 16px !important;
-    margin: 20px 0 !important;
-    border-radius: 18px !important;
-  }
-  .f-card > *, .c-card > * { position: static !important; left: auto !important; top: auto !important; right: auto !important; }
-  .f-title, .c-title { margin: 0 0 8px !important; width: auto !important; font-size: 26px !important; line-height: 32px !important; text-align: left !important; white-space: normal !important; }
-  .c-title { text-align: center !important; }
-  .f-line { width: 100% !important; height: 1px !important; margin: 10px 0 16px !important; }
-  .f-h { margin: 18px 0 8px !important; font-size: 16px !important; white-space: normal !important; }
-  .f-l, .f-i { display: block !important; margin: 8px 0 2px !important; font-size: 13px !important; white-space: normal !important; }
-  .f-in {
-    display: block !important;
-    width: 100% !important;
-    height: 46px !important;
-    margin: 4px 0 10px !important;
-    box-sizing: border-box;
-    font-size: 15px !important;
-  }
-  .f-sel { position: static !important; display: block !important; width: 100% !important; height: 46px !important; margin: 4px 0 10px !important; }
-  .f-sel .b { height: 46px !important; padding-top: 15px !important; font-size: 14px !important; }
-  .f-sel .p { position: static !important; width: 100% !important; margin-top: 4px; }
-  .f-sel .p button { height: 42px !important; font-size: 14px !important; }
-  .f-btn {
-    position: static !important;
-    display: block !important;
-    width: 100% !important;
-    height: 50px !important;
-    margin: 10px 0 0 !important;
-    font-size: 16px !important;
-  }
+  .c-card { position: static !important; width: auto !important; height: auto !important; padding: 20px 16px !important; margin: 20px 0 !important; border-radius: 18px !important; }
+  .c-card > * { position: static !important; left: auto !important; top: auto !important; right: auto !important; }
+  .c-title { margin: 0 0 8px !important; width: auto !important; font-size: 26px !important; line-height: 32px !important; text-align: center !important; white-space: normal !important; }
   .c-ok { display: block !important; margin: 0 auto 12px !important; }
   .c-btn { position: static !important; display: block !important; width: 100% !important; height: 50px !important; margin: 18px 0 0 !important; font-size: 18px !important; }
 }
@@ -879,7 +797,7 @@
   .pf-row, .pf-row.last,
   .at-r, .at-ft, .at-card, .at-reg,
   .pr-r, .pr-ft, .pr-tot, .pr-card, .pr-reg,
-  .rf-row, .rf-row.c1, .rf-row.c2, .rf-row.c3,
+  .rf-row, .rf-row.c1, .rf-row.c2, .rf-row.c3, .rf-row.c4,
   .rf-sec, .rf-f, .rf-sum { height: auto !important; min-height: 0 !important; }
 
   /* profile rows: label above value, never side-by-side collision */
@@ -1155,6 +1073,8 @@
     right: auto !important;
   }
 
+  /* The native 40px actions provide the target; the legacy expander anchors to an ancestor and can steal another row's clicks. */
+  .at-ps::before, .pr-ps::before { content: none !important; }
   /* row actions: icon + label in flow, with a real gap */
   .at-ps, .pr-ps {
     position: static !important;
@@ -1682,4 +1602,97 @@
     overflow-wrap: anywhere;
   }
   #tpc .tp-th { display: flex; justify-content: space-between; gap: 16px; }
+}
+
+/* Personnel's desktop decoration boxes are siblings of their content. Group the
+   real content on narrow screens rather than stacking empty 917px backplates. */
+@media (max-width: 1439px) {
+  .stage.pe { height: auto !important; }
+  #pec > .pe-a, .pe-overview > .pe-a, .pe-directory > .pe-a, .pe-profile > .pe-a { position: static !important; left: auto !important; top: auto !important; width: auto !important; height: auto !important; white-space: normal !important; }
+  #pec > .pe-t { margin: 24px 0 8px; font-size: 30px; line-height: 38px; }
+  #pec > .pe-d { margin-bottom: 24px; line-height: 21px; }
+  .pe-overview, .pe-directory, .pe-profile { display: block; padding: 20px; margin-bottom: 20px; background: #fff; border: 1px solid #c8dcea; border-radius: 14px; min-width: 0; }
+  #pec .pe-card:empty, #pec .pe-sd, #pec .pe-hr, #pec .pe-th { display: none !important; }
+  .pe-overview > .pe-ico { display: none; }
+  .pe-overview .pe-v1, .pe-overview .pe-v2 { margin: 12px 0 4px; }
+  .pe-overview .pe-l { margin-bottom: 12px; }
+  .pe-overview .pe-add, .pe-profile .pe-btn2 { position: relative !important; width: 100% !important; height: 44px !important; margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .pe-add > *, .pe-btn2 > * { position: static !important; }
+  .pe-directory > .pe-h2, .pe-profile > .pe-h2 { margin-bottom: 8px; }
+  .pe-directory > .pe-s12 { margin-bottom: 16px; }
+  .pe-directory > .pe-search { position: relative !important; width: 100% !important; height: 44px !important; margin: 12px 0; }
+  .pe-search input { width: 100%; height: 100%; min-width: 0; }
+  .pe-directory > .pe-flt { position: relative !important; width: 100% !important; height: 44px !important; margin-bottom: 16px; }
+  .pe-rows { position: static !important; width: 100% !important; height: auto !important; max-height: 608px; }
+  .pe-r { position: relative !important; top: auto !important; width: 100% !important; height: auto !important; min-height: 88px; padding: 12px 4px !important; display: grid !important; grid-template-columns: 42px minmax(0, 1fr) 10px; gap: 3px 10px; text-align: left; }
+  .pe-r > * { position: static !important; width: auto !important; height: auto !important; white-space: normal !important; }
+  .pe-r .av { grid-row: span 3; width: 40px !important; height: 40px !important; align-self: center; }
+  .pe-r .nm, .pe-r .rl, .pe-r .id { grid-column: 2; overflow-wrap: anywhere; }
+  .pe-r .dot { grid-column: 3; grid-row: 1; width: 8px !important; height: 8px !important; }
+  .pe-directory > .pe-ft { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 16px; }
+  .pe-ft > *, .pe-foot > * { position: static !important; width: auto !important; height: auto !important; white-space: normal !important; }
+  .pe-profile > .pe-a { overflow-wrap: anywhere; }
+  .pe-profile > .pe-bav { width: 64px !important; height: 64px !important; margin: 20px 0 12px; }
+  .pe-profile > .pe-a[style*='display:flex'] { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pe-profile .pe-name { white-space: normal; overflow-wrap: anywhere; font-size: 20px; line-height: 26px; }
+  .pe-profile > .pe-role, .pe-profile > .pe-eid { margin-top: 8px; }
+  .pe-profile > .pe-sico { display: none; }
+  .pe-profile > .pe-sh { margin: 24px 0 16px; }
+  .pe-profile > .pe-fl { margin-top: 14px; margin-bottom: 4px; }
+  .pe-profile > .pe-fv { line-height: 21px; }
+  .pe-profile > .pe-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding: 16px 0 0; }
+  .pr-r > .pr-p { width: auto !important; min-width: 76px; }
+  .pr-p .lb { width: auto !important; overflow: visible !important; }
+}
+
+/* Keep actions and clinical status labels readable with short screens or larger text. */
+@media (max-width: 1439px) {
+  .bl-tab { width: auto !important; min-height: 40px; height: auto !important; padding: 10px 14px; white-space: normal !important; }
+  .pf-btn { width: auto !important; min-width: 0; min-height: 44px; height: auto !important; padding: 10px 14px !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .tp-badge { height: auto !important; min-height: 26px; padding: 5px 9px; white-space: normal !important; overflow-wrap: anywhere; }
+}
+
+/* Phone readability floor: only labels measured below the existing 12px scale. */
+@media (max-width: 600px) {
+  body[data-page] .info-record-foot :is(.tp-l, .pe-l),
+  body[data-page="admissions"] :is(.bd-bed small, .bd-legend),
+  body[data-page="billing"] :is(.bl-stat .l, .bl-row .am small),
+  body[data-page="claims"] .ad-g-claims .badge,
+  body[data-page="laboratory"] .badge,
+  body[data-page="dashboard"] :is(.dc-cell, .dc-event) .badge,
+  .pt :is(.pt-eyebrow, .pt-preview-bar i, .pt-preview-hero span, .pt-tile em, .pt-preview-row, .pt-preview-row i, .pt-preview-note) {
+    font-size: 12px !important;
+  }
+  .pt .pt-link.small[href="index.html"] { display: inline-flex; align-items: center; min-height: 32px; }
+  .pt .pt-preview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pt .pt-tile { min-width: 0; }
+}
+@media (max-width: 380px) {
+  .pt .pt-preview-grid { grid-template-columns: 1fr; }
+}
+
+/* Attendance detail cards keep labels and values paired during reflow. */
+@media (max-width: 1439px) {
+  #atc .at-modal .at-dr-t { padding-right: 44px !important; margin-bottom: 12px !important; }
+  #atc .at-modal .at-dr-x {
+    position: absolute !important; left: auto !important; right: 18px !important; top: 14px !important;
+    width: 36px !important; height: 36px !important; flex: none !important;
+  }
+  #atc .at-modal .at-dr-av {
+    width: 56px !important; height: 56px !important; flex: none !important; align-self: flex-start !important;
+  }
+  #atc .at-modal .at-dr-p { width: max-content !important; align-self: flex-start !important; margin-bottom: 10px !important; }
+  #atc .at-modal .at-dr-c {
+    display: grid !important; grid-template-columns: minmax(0, .68fr) minmax(0, 1.32fr) !important;
+    gap: 0 10px !important; height: auto !important; flex-shrink: 0 !important;
+    padding: 12px !important; margin-bottom: 10px !important;
+  }
+  #atc .at-modal .at-dr-c .lb, #atc .at-modal .at-dr-c .vl {
+    position: static !important; width: auto !important; min-width: 0 !important; margin: 0 !important;
+    white-space: pre-line !important; line-height: 28px !important;
+  }
+  #atc .at-modal .at-dr-c .ct { grid-column: 1 / -1 !important; margin-bottom: 8px !important; }
+  #atc .at-modal .at-dr-note { height: auto !important; flex-shrink: 0 !important; padding: 12px !important; }
+  #atc .at-modal .at-dr-note span { position: static !important; display: block !important; width: auto !important; line-height: 18px !important; }
+  #atc .at-modal .at-dr-b { min-height: 40px !important; flex-shrink: 0 !important; margin-top: 10px !important; }
 }

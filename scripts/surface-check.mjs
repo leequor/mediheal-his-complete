@@ -43,6 +43,10 @@ const dialogPages = ['registration.html', 'appointments.html', 'profile.html', '
   'consultation.html', 'admissions.html', 'personnel.html', 'payroll.html', 'attendance.html', 'reports.html',
   'accounts.html', 'settings.html', 'audit.html'];
 
+// Protected screens redirect an unsigned browser to the account helper. Sign in so this sweep
+// exercises each screen’s own dialogs, rather than repeatedly testing the helper on the login page.
+await page.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
+await signIn(page);
 for (const pg of dialogPages) {
   await page.goto(`${base}/${pg}`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(180);
@@ -96,12 +100,18 @@ for (const pg of dialogPages) {
 
     if (await openTrigger()) {
       await page.waitForTimeout(200);
-      const spot = await page.evaluate((sel) => {
-        const d = [...document.querySelectorAll(sel)].filter(x => x.offsetWidth).pop();
-        if (!d) return null;
-        const r = d.getBoundingClientRect();
-        return { x: Math.max(4, r.left - 12), y: Math.max(4, Math.min(innerHeight - 4, r.top + 8)) };
-      }, '.ac-bg, .bl-bg, .pe-bg, .tp-bg, .at-bg, .scrim, .ac-m');
+      const spot = await page.evaluate(() => {
+        const overlays = [...document.querySelectorAll('.ac-bg, [class$="-scrim"][data-close], [class$="-scrim"][data-pclose]')]
+          .filter(x => x.offsetWidth);
+        const backdrop = overlays[overlays.length - 1];
+        if (!backdrop) return null;
+        const b = backdrop.getBoundingClientRect();
+        const dialog = [...document.querySelectorAll('[role=dialog], [class$="-modal"]')].filter(x => x.offsetWidth).pop();
+        const d = dialog && dialog.getBoundingClientRect();
+        const points = [[b.left + 8, b.top + 8], [b.right - 8, b.top + 8], [b.left + 8, b.bottom - 8], [b.right - 8, b.bottom - 8]];
+        const p = points.find(([x,y]) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && (!d || x < d.left || x > d.right || y < d.top || y > d.bottom) && document.elementFromPoint(x,y) === backdrop);
+        return p ? {x:p[0],y:p[1]} : null;
+      });
       if (spot) {
         await page.mouse.click(spot.x, spot.y);
         await page.waitForTimeout(200);

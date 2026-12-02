@@ -30,7 +30,7 @@
   // Session 23: the register, leave list and payroll sync persist in this browser (own key; delete to reset).
   var KEY = HIS.store.KEY.attendance;
   function save() {
-    HIS.store.set(KEY, {
+    return HIS.store.set(KEY, {
       emps: A.emps.map(function (e) { return { id: e.id, tin: e.tin, tout: e.tout, status: e.status, reviewed: !!e.reviewed }; }),
       leaves: A.leaves, synced: A.synced,
       syncedCount: A.syncedCount == null ? null : A.syncedCount,
@@ -111,11 +111,11 @@
     h += at('at-div', 271, 233, '');
     h += at('at-lbl', 292, 228.5, 'PAYROLL PERIOD') + at('at-pd', 292, 248.5, A.period) + at('at-meth', 292, 272.5, 'Feeds Payroll \u00b7 Semi-monthly');
     h += "<button class='at-btn' data-act='export' style='left:817px;width:175px'>" + ic('download', 18, 1.8) + '<span>Export attendance</span></button>';
-    // The old "Sync to payroll" slot next to this button is gone, so the verify action takes the room
+    // The old "Verify & Submit Attendance" slot next to this button is gone, so the verify action takes the room
     // it needs instead of clipping a 26-character label into an 18-character box.
     h += "<button class='at-btn' data-act='approve' title='Verify &amp; Submit Attendance' style='left:1004px;width:300px'>" + ic('file', 18, 1.8) + '<span>Verify &amp; Submit Attendance</span></button>';
     if (HIS.attendancePeriod.active().verified) h = h.replace("data-act='approve'", "data-act='reopen'").replace('Verify &amp; Submit Attendance</span>', 'Reopen cut-off</span>');
-    // No separate "Sync to payroll" button: verifying the cut-off is what publishes the hours to
+    // No separate "Verify & Submit Attendance" button: verifying the cut-off is what publishes the hours to
     // Accounting. Two buttons for one hand-off is how a demo contradicts itself.
     var M = [['users', 'Total personnel', String(N), inn + ' clocked in \u00b7 ' + (N - inn) + ' not in'], ['usercheck', 'Present', String(cnt('Present')), 'On time, within 15-minute grace'],
       ['clock', 'Late', String(cnt('Late')), 'Clocked in after grace period'], ['calendarx', 'On leave / absent', String(lv + ab), lv + ' approved leave \u00b7 ' + ab + ' absent']];
@@ -184,8 +184,8 @@
     var rev = A.emps.filter(function (x) { return x.status === 'Absent' && !x.reviewed; });
     var unpaid = A.emps.filter(function (x) { return x.status === 'Absent' && x.reviewed; });
     var syncedClean = A.syncedCount === ready && !A.dirty;
-    h += "<div class='at-a at-card at-ac' style='left:952px;width:420px'><div class='at-st'>Payroll sync</div><div class='at-ds at-ex'>Feeds the " + A.period + ' pay period.</div>';
-    var cap = syncedClean ? 'records synced for this period' : (A.syncedCount != null && A.dirty ? 'records ready to sync \u00b7 changes since last sync' : 'records ready to sync today');
+    h += "<div class='at-a at-card at-ac' style='left:952px;width:420px'><div class='at-st'>Attendance hand-off</div><div class='at-ds at-ex'>Feeds the " + A.period + ' pay period.</div>';
+    var cap = syncedClean ? 'records included in the last hand-off' : (A.syncedCount != null && A.dirty ? 'records ready for verification \u00b7 changes since the last hand-off' : 'records ready for verification today');
     h += "<div class='at-sv' style='left:24px;top:80px'>" + ready + ' of ' + N + "</div><div class='at-ex' style='left:24px;top:116px'>" + cap + "</div>";
     h += "<div class='at-trk' style='left:24px;top:144px;width:372px'></div><div class='at-fill' style='left:24px;top:144px;width:" + Math.round(372 * ready / N) + "px'></div>";
     if (rev.length) {
@@ -197,9 +197,9 @@
       h += "<div class='at-ex at-el' style='left:24px;top:186px;width:372px;font:400 12px/14.52px Inter,sans-serif;color:#6f8890'>" + esc(unpaid[0].name) + ' \u00b7 no paid leave on file</div>';
     }
     h += syncedClean
-      ? "<button class='at-cbtn' disabled style='left:24px;top:214px;width:150px'>Synced</button>"
+      ? "<button class='at-cbtn' disabled style='left:24px;top:214px;width:150px'>Submitted</button>"
       : '';
-    h += "<div class='at-ex at-el' style='left:190px;top:223px;width:218px'>Last synced " + A.synced + '</div></div>';
+    h += "<div class='at-ex at-el' style='left:190px;top:223px;width:218px'>Last submitted " + A.synced + '</div></div>';
     return h.replace(/class='ex'/g, "class='at-ex'").replace(/class='ln'/g, "class='at-ln'").replace(/class='ld'/g, "class='at-ld'");
   }
 
@@ -277,11 +277,11 @@
     }
     var opt = A.emps.map(function (x) { return "<option" + (x.id === 'EMP-005' ? ' selected' : '') + ">" + esc(x.name + ' \u00b7 ' + x.id) + '</option>'; }).join('');
     var typ = A.leaveTypes.map(function (x) { return '<option' + (x === 'Vacation leave' ? ' selected' : '') + '>' + x + '</option>'; }).join('');
-    var inner3 = xb + "<div class='at-m-t'>New leave request</div><div class='at-m-s'>" + A.date + ' \u00b7 Reviewed before the payroll sync \u00b7 Unapproved absences are deducted</div>';
+    var inner3 = xb + "<div class='at-m-t'>New leave request</div><div class='at-m-s'>" + A.date + ' \u00b7 Reviewed before attendance is submitted \u00b7 Unapproved absences are deducted</div>';
     inner3 += lbl('Employee', 32, 120) + lbl('Leave type', 348, 120) + lbl('Start date', 32, 202) + lbl('End date', 348, 202) + lbl('Reason', 32, 284) + lbl('Coverage and contact during leave', 32, 366);
     inner3 += "<select class='at-m-i' id='atn1' style='" + pos(32, 142, 300) + "'>" + opt + "</select><select class='at-m-i' id='atn2' style='" + pos(348, 142, 300) + "'>" + typ + '</select>';
     inner3 += "<input class='at-m-i' id='atn3' value='Sep 9, 2026' style='" + pos(32, 224, 300) + "'><input class='at-m-i' id='atn4' value='Sep 10, 2026 \u00b7 2 days' style='" + pos(348, 224, 300) + "'>";
-    inner3 += "<input class='at-m-i' id='atn5' value='Family event in the province' style='" + pos(32, 306, 616) + "'><textarea class='at-m-i' id='atn6' style='" + pos(32, 388, 616) + "'>Shift swap agreed with the Nursing team. Contact: +63 9XX XXX XXXX.</textarea>";
+    inner3 += "<input class='at-m-i' id='atn5' value='Family event in the province' style='" + pos(32, 306, 616) + "'><textarea class='at-m-i' id='atn6' style='" + pos(32, 388, 616) + "' placeholder='Who will cover your shift, and how can you be reached?'></textarea>";
     inner3 += "<button class='at-m-c' data-close='1' style='top:504px'>Cancel</button><button class='at-m-ok' data-act='submitnew' style='top:504px'>Submit request</button>";
     return scr + box(680, 568, inner3);
   }
@@ -338,7 +338,7 @@
     st.ok = { t: 'Attendance recorded', m: "The clock entry was saved to today's register for " + A.date + '.' }; st.modal = 'ok'; render();
   }
 
-  stage.addEventListener('click', function (ev) {
+  function handleClick(ev) {
     var T = ev.target;
     if (T.closest('[data-close]')) { st.menu = ''; st.pick = ''; st.modal = ''; render(); return; }
     var o = T.closest('.at-o');
@@ -418,7 +418,7 @@
       if (a === 'lapprove' && !approveLeave(p)) return;
       p.status = a === 'lapprove' ? 'Approved' : 'Declined';
       A.dirty = true; save();
-      st.ok = { t: 'Leave request updated', m: p.name + "'s " + p.type.toLowerCase() + ' (' + p.range + ') was updated. Payroll sync will reflect the change.' }; st.modal = 'ok'; render();
+      st.ok = { t: 'Leave request updated', m: p.name + "'s " + p.type.toLowerCase() + ' (' + p.range + ') was updated. Attendance hand-off will reflect the change.' }; st.modal = 'ok'; render();
     }
     else if (a === 'newreq') { st.menu = ''; st.pick = ''; st.modal = 'new'; render(); }
     else if (a === 'viewall') { st.modal = 'list'; render(); }
@@ -444,6 +444,19 @@
       });
       A.dirty = true; save();
       st.modal = ''; render(); tip('Leave request submitted for ' + g(1).value.split(' \u00b7 ')[0]);
+    }
+  }
+  stage.addEventListener('click', function (ev) {
+    var button = ev.target.closest('[data-act]'), action = button && button.dataset.act;
+    if (['clockin', 'clockout', 'approve', 'sync', 'reviewleave', 'reviewunpaid', 'lapprove', 'ldecline', 'submitnew'].indexOf(action) < 0) { handleClick(ev); return; }
+    var prior = JSON.parse(JSON.stringify(A)), previous = JSON.parse(JSON.stringify(st));
+    var fields = Array.from(document.querySelectorAll('#atmodal input,#atmodal select,#atmodal textarea')).map(function (n) { return { id: n.id, value: n.value }; });
+    var result = HIS.store.transaction(function () { handleClick(ev); return { ok: true }; });
+    if (!result.ok) {
+      Object.keys(A).forEach(function (k) { delete A[k]; }); Object.assign(A, prior);
+      Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, previous);
+      if (st.emp) st.emp = find(st.emp.id) || st.emp;
+      render(); fields.forEach(function (f) { var n = document.getElementById(f.id); if (n) n.value = f.value; }); tip(result.error);
     }
   });
   stage.addEventListener('input', function (ev) { if (ev.target.id === 'atq') { st.q = ev.target.value; st.caret = ev.target.selectionStart; render(true); } });

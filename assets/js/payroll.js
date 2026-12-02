@@ -13,8 +13,8 @@
 (function () {
   var P = HIS.payroll, stage = document.getElementById('stage');
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var fmt = function (n) { return '\u20b1' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-  var fmt0 = function (n) { return '\u20b1' + Math.round(Number(n || 0)).toLocaleString('en-US'); };
+  var fmt = function (n) { return HIS.format.money(n || 0); };
+  var fmt0 = fmt;
   var ALL_D = 'All departments', ALL_S = 'All payment statuses';
   var st = { q: '', dept: ALL_D, status: ALL_S, menu: '', modal: '', emp: null, sel: {}, tsEmp: null, tsTab: 'timesheets', annualEmp: null, corrId: null, corrReason: '' };
   HIS.prState = st;
@@ -65,7 +65,7 @@
     return HIS.employees.all().filter(function (e) {
       return (st.dept === ALL_D || e.dept === st.dept) && (st.status === ALL_S || statusOf(e) === st.status) &&
         (!st.q || (e.name + ' ' + e.id + ' ' + e.role + ' ' + e.dept).toLowerCase().indexOf(st.q.trim().toLowerCase()) > -1);
-    });
+    }).sort(function (a, b) { var ranks = {Blocked:0, Pending:1, Processing:2, Paid:3}; return (ranks[statusOf(a)] || 0) - (ranks[statusOf(b)] || 0) || a.name.localeCompare(b.name, 'en-PH'); });
   }
   function sum(a, f) { return a.reduce(function (t, x) { return t + (Number(f(x)) || 0); }, 0); }
 

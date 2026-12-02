@@ -65,15 +65,23 @@
     if (pr && !age) { var m = /(\d+)\s*yrs/.exec(pr.meta || ''); if (m) age = m[1]; }
     var pa = (HIS.patients || []).filter(function (x) { return x.id === p.id; })[0];
     if (pa) { sex = sex || pa.sex || pa.gender; age = age || (pa.age ? String(pa.age) : ''); kind = kind || pa.type; }
-    return (sex || NA) + ' \u00b7 ' + (age ? age + ' years' : NA) + ' \u00b7 ' + (kind || 'Outpatient');
+    var prio = HIS.priority ? HIS.priority(Object.assign({}, pa || {}, { age: age ? Number(age) : null })) : '';
+    return (sex || NA) + ' \u00b7 ' + (age ? age + ' years' : NA) + ' \u00b7 ' + (kind || 'Outpatient') + (prio ? ' \u00b7 ' + prio + ' (priority)' : '');
   }
 
   // ---- persistence (localStorage, own key) ----
   var KEY = HIS.store.KEY.consultation;
   function saveState() {
-    var o = { prog: st.prog, comp: st.comp, done: st.done, accepted: st.accepted, recs: {} };
-    C.pts.forEach(function (p) { o.recs[p.id] = rec(p); });
-    HIS.store.set(KEY, o);
+    var o = HIS.store.get(KEY, { prog: 2, comp: 3, done: {}, accepted: [], recs: {} });
+    var priorDone = o.done || {}, done = Object.assign({}, priorDone, st.done);
+    var added = Object.keys(done).filter(function (id) { return done[id] && !priorDone[id]; }).length;
+    o.prog = Math.max(0, (typeof o.prog === 'number' ? o.prog : 2) - added);
+    o.comp = (typeof o.comp === 'number' ? o.comp : 3) + added;
+    o.done = done;
+    o.accepted = Array.from(new Set((Array.isArray(o.accepted) ? o.accepted : []).concat(st.accepted)));
+    o.recs = o.recs || {}; o.recs[st.sel] = rec(byId(st.sel));
+    st.prog = o.prog; st.comp = o.comp; st.done = done; st.accepted = o.accepted;
+    return HIS.store.set(KEY, o);
   }
   // A patient the doctor accepted from the registration queue. Their queue entry is rebuilt from the
   // registry on every load, so a name or department correction shows up here too.
@@ -121,14 +129,20 @@
   function accept(id) {
     var p = HIS.registry && HIS.registry.byId(id);
     if (!p) { tip('That patient is no longer in the registry.'); return; }
-    var up = HIS.registry.update(id, { status: 'In Consultation' });
-    if (!up.ok) { tip(up.error); return; }
-    var enc = window.HIS.encounters ? HIS.encounters.ensure(id, { kind: p.type === 'Inpatient' ? 'inpatient' : 'outpatient', dept: p.dept }) : null;
-    C.pts.unshift(queueEntry(p));
-    if (st.accepted.indexOf(id) < 0) st.accepted.push(id);
-    st.sel = id;
-    saveState();
-    tip(p.name + ' accepted into the queue' + (enc && enc.ok ? ' \u00b7 ' + enc.encounter.id : ''));
+    var previous = JSON.parse(JSON.stringify(st)), patients = C.pts.slice();
+    var result = HIS.store.transaction(function () {
+      var up = HIS.registry.update(id, { status: 'In Consultation' });
+      if (!up.ok) return up;
+      var enc = window.HIS.encounters ? HIS.encounters.ensure(id, { kind: p.type === 'Inpatient' ? 'inpatient' : 'outpatient', dept: p.dept }) : null;
+      if (enc && !enc.ok) return enc;
+      C.pts.unshift(queueEntry(p));
+      if (st.accepted.indexOf(id) < 0) st.accepted.push(id);
+      st.sel = id;
+      if (!saveState()) return { ok: false, error: 'The consultation queue could not be saved. Please retry.' };
+      return { ok: true, encounter: enc && enc.encounter };
+    });
+    if (!result.ok) { Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, previous); C.pts = patients; tip(result.error); return; }
+    tip(p.name + ' accepted into the queue' + (result.encounter ? ' \u00b7 ' + result.encounter.id : ''));
     render();
   }
 
@@ -272,18 +286,29 @@
   function tip(t) { var o = document.querySelector('.tp-tip'); if (o) o.remove(); var d = document.createElement('div'); d.className = 'tp-tip'; d.textContent = t; document.body.appendChild(d); clearTimeout(tipT); tipT = setTimeout(function () { d.remove(); }, 2600); }
 
   function render(keepFocus) {
-    wrap.innerHTML = top() + directory() + profile() + "<div id='tpmenu'>" + menu() + "</div><div id='tpmodal'>" + modal() + '</div>';
+    wrap.innerHTML = HIS.info.masterDetail(top(), directory(), profile(), 'tp', 'patient') + "<div id='tpmenu'>" + menu() + "</div><div id='tpmodal'>" + modal() + '</div>';
     if (keepFocus) { var q = document.getElementById('tpq'); q.focus(); var c = st.caret == null ? q.value.length : st.caret; q.setSelectionRange(c, c); }
   }
   render();
 
   function nextStep(o, p) {
-    if (o === 'Prescribe medication') return 'Prescription sent to Pharmacy';
-    if (o === 'Order tests') return 'Orders sent to Laboratory';
-    if (o === 'Refer to specialist') return p.id === 'PT-99213' ? 'Referral sent to Cardiology' : 'Referral sent to specialist';
-    return 'Admit to ward for observation';
+    if (o === 'Prescribe medication') return 'Create the prescription in Pharmacy; no order has been sent.';
+    if (o === 'Order tests') return 'Create the test order in Laboratory; no order has been sent.';
+    if (o === 'Refer to specialist') return 'Arrange the specialist referral; this note does not send a referral.';
+    return 'Record the admission and bed assignment in Admissions.';
   }
-  function confirm() { confirm0(); saveState(); }
+  function confirm() {
+    var previous = JSON.parse(JSON.stringify(st)), patients = JSON.parse(JSON.stringify(C.pts));
+    var result = HIS.store.transaction(function () {
+      if (confirm0() === false) return { ok: false };
+      if (!saveState()) return { ok: false, error: 'The diagnosis could not be saved. Please retry.' };
+      return { ok: true };
+    });
+    if (!result.ok) {
+      Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, previous); C.pts = patients;
+      if (result.error) { render(); tip(result.error); }
+    }
+  }
 
   // M12 — consultation billing.
   // The fee comes from the effective-dated charge master, never from a constant here. The encounter
@@ -310,14 +335,14 @@
       (res.unbilled ? ' (unbilled)' : '');
   }
   function confirm0() {
-    if (['superadmin', 'doctor'].indexOf(HIS.rbac.key()) < 0) { tip('Only an authorized physician can record a diagnosis.'); return; }
+    if (['superadmin', 'doctor'].indexOf(HIS.rbac.key()) < 0) { tip('Only an authorized physician can record a diagnosis.'); return false; }
     var p = byId(st.sel), r = rec(p), bad = false, f = st.f;
     [0, 1, 2, 3, 4].forEach(function (i) {
       var n = document.querySelector('#tpmodal [data-i="' + i + '"]'), miss = !String(f[i] || '').trim();
       if (n) n.classList.toggle('bad', miss);
       if (miss) bad = true;
     });
-    if (bad) { tip('Fill in the highlighted fields'); return; }
+    if (bad) { tip('Fill in the highlighted fields'); return false; }
     var nx = nextStep(f[3], p);
     r.s3.forEach(function (m) { if (m[0] === 'Next step') m[1] = nx; });
     r.upd = 'Updated · ' + HIS.auth.account().name;

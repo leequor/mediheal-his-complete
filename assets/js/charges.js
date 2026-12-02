@@ -101,6 +101,18 @@
       .reduce(function (t, c) { return t + c.amount; }, 0));
   }
 
+  // Removing an assigned price must not leave posted payments or coverage above the new invoice total.
+  function reductionError(charge) {
+    if (!charge.invoiceId) return '';
+    var bill = billById(charge.invoiceId);
+    if (!bill) return 'The invoice for this charge no longer exists.';
+    var nextTotal = HIS.ledger.invoiceCentavos(bill) - HIS.ledger.toCentavos(charge.amount);
+    var applied = HIS.ledger.toCentavos(HIS.ledger.paidOf(bill)) + HIS.ledger.toCentavos(HIS.ledger.coveredOf(bill));
+    return nextTotal < applied
+      ? 'This charge cannot be removed because recorded payments and coverage would exceed the invoice total after removal.'
+      : '';
+  }
+
   function nextId() {
     var max = all().reduce(function (m, c) {
       var v = parseInt(String(c.id).split('-').pop(), 10);
@@ -247,6 +259,8 @@
     if (c.status === 'void') return { ok: false, error: 'A voided charge cannot be unassigned.' };
     if (!c.invoiceId) return { ok: false, error: 'That charge is not on an invoice.' };
     if (!String(reason || '').trim()) return { ok: false, error: 'Unassigning a charge needs a reason.' };
+    var blocked = reductionError(c);
+    if (blocked) return { ok: false, error: blocked };
     var before = c.invoiceId;
     c.invoiceId = null;
     c.billingStatus = 'unbilled';
@@ -271,6 +285,8 @@
     if (!c) return { ok: false, error: 'Charge not found.' };
     if (c.status === 'void') return { ok: false, error: 'That charge is already void.' };
     if (!String(reason || '').trim()) return { ok: false, error: 'Voiding a charge needs a reason.' };
+    var blocked = reductionError(c);
+    if (blocked) return { ok: false, error: blocked };
     c.status = 'void';
     c.voidedAt = new Date().toISOString();
     c.voidedBy = actor();
@@ -292,8 +308,18 @@
     var writer = source === 'laboratory' ? 'labOrder' : source === 'pharmacy' ? 'pharmacyWork' : 'money';
     if (!HIS.rbac.can('money') && !HIS.rbac.can(writer)) return { ok: false, error: 'Your account cannot reverse this charge.' };
     var hits = active().filter(function (c) { return c.source === source && c.sourceId === String(sourceId); });
+    // Preflight every row so a source-level cancellation cannot void earlier charges before a later
+    // charge is blocked by money already posted to one of its invoices.
+    for (var i = 0; i < hits.length; i++) {
+      var blocked = reductionError(hits[i]);
+      if (blocked) return { ok: false, error: blocked, chargeId: hits[i].id };
+    }
     var out = [];
-    hits.forEach(function (c) { out.push(voidCharge(c.id, reason)); });
+    for (var j = 0; j < hits.length; j++) {
+      var result = voidCharge(hits[j].id, reason);
+      if (!result.ok) return result;
+      out.push(result);
+    }
     return { ok: true, count: out.length, results: out };
   }
 
@@ -367,7 +393,7 @@
   function reset() { HIS.store.remove(KEY); return state(); }
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function actor() {
     var a = window.HIS && HIS.auth && HIS.auth.account();

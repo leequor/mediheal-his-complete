@@ -55,7 +55,8 @@
     if (pr && !age) { var m = /(\d+)\s*yrs/.exec(pr.meta || ''); if (m) age = m[1]; }
     var pa = (HIS.patients || []).filter(function (x) { return x.id === p.id; })[0];
     if (pa) { sex = sex || pa.sex || pa.gender; age = age || (pa.age ? String(pa.age) : ''); }
-    return (sex || NA) + ' \u00b7 ' + (age ? age + ' years' : NA) + ' \u00b7 ' + p.ward + ', ' + p.bed;
+    var prio = HIS.priority ? HIS.priority(Object.assign({}, pa || {}, { age: age ? Number(age) : null })) : '';
+    return (sex || NA) + ' \u00b7 ' + (age ? age + ' years' : NA) + ' \u00b7 ' + p.ward + ', ' + p.bed + (prio ? ' \u00b7 ' + prio + ' (priority)' : '');
   }
 
   // ---- persistence (localStorage, own key) ----
@@ -66,7 +67,7 @@
     o.doses = 5 + HIS.store.get('mh_med_administrations', []).length;
     o.vitDone = Object.assign({}, o.vitDone || {}, st.vitDone);
     o.vitDue = Math.max(0, 3 - Object.keys(o.vitDone).length);
-    HIS.store.set(KEY, o);
+    return HIS.store.set(KEY, o);
   }
   (function loadState() {
     var o = HIS.store.get(KEY, null);
@@ -87,7 +88,7 @@
   function visible() {
     return N.pts.filter(function (p) {
       return (st.ward === ALL || p.wk === st.ward) && (!st.q || (p.name + ' ' + p.id + ' ' + p.ward + ' ' + p.bed).toLowerCase().indexOf(st.q.trim().toLowerCase()) > -1);
-    });
+    }).sort(function (a, b) { return HIS.info.timeMinutes(a.next) - HIS.info.timeMinutes(b.next); });
   }
 
   function top() {
@@ -137,7 +138,12 @@
   }
 
   function profile() {
-    var p = byId(st.sel), r = rec(p);
+    var p = byId(st.sel), r = rec(p), latest = HIS.vitals.summary(p.id);
+    if (latest && !latest.reading.seeded) {
+      var row = r.vit.filter(function (m) { return m[0] === 'Latest recorded' || m[0] === 'Observations' || m[1] === 'Next vitals due'; })[0];
+      if (!row) { row = ['', '']; r.vit.push(row); }
+      row[0] = 'Latest recorded'; row[1] = latest.text;
+    }
     var h = at('tp-card tp-prof', 548, 309, '');
     h += at('tp-h2', 572, 340.5, 'Nursing care record');
     [['Give medicine', 829, 132, 'med'], ['Record vitals', 1041, 125, 'vitals'], ['Add note', 1246, 102, 'note']].forEach(function (b) {
@@ -208,14 +214,25 @@
   function tip(t) { var o = document.querySelector('.tp-tip'); if (o) o.remove(); var d = document.createElement('div'); d.className = 'tp-tip'; d.textContent = t; document.body.appendChild(d); clearTimeout(tipT); tipT = setTimeout(function () { d.remove(); }, 2600); }
 
   function render(keepFocus) {
-    wrap.innerHTML = top() + directory() + profile() + "<div id='tpmenu'>" + menu() + "</div><div id='tpmodal'>" + modal() + '</div>';
+    wrap.innerHTML = HIS.info.masterDetail(top(), directory(), profile(), 'tp', 'patient') + "<div id='tpmenu'>" + menu() + "</div><div id='tpmodal'>" + modal() + '</div>';
     if (keepFocus) { var q = document.getElementById('tpq'); q.focus(); var c = st.caret == null ? q.value.length : st.caret; q.setSelectionRange(c, c); }
   }
   render();
 
   function vals() { var o = []; [].forEach.call(document.querySelectorAll('#tpmodal [data-i]'), function (n) { o[+n.dataset.i] = n.value.trim(); }); return o; }
 
-  function confirm() { if (confirm0() !== false) saveState(); }
+  function confirm() {
+    var previous = JSON.parse(JSON.stringify(st)), patients = JSON.parse(JSON.stringify(N.pts)), draft = vals();
+    var result = HIS.store.transaction(function () {
+      if (confirm0() === false) return { ok: false };
+      if (!saveState()) return { ok: false, error: 'The nursing record could not be saved. Please retry.' };
+      return { ok: true };
+    });
+    if (!result.ok) {
+      Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, previous); N.pts = patients;
+      if (result.error) { render(); document.querySelectorAll('#tpmodal [data-i]').forEach(function (n) { n.value = draft[+n.dataset.i] || ''; }); tip(result.error); }
+    }
+  }
   function confirm0() {
     var kind = st.modal, s = spec(kind, byId(st.sel)), v = vals(), p = byId(st.sel), r = rec(p), bad = false, msg;
     [].forEach.call(document.querySelectorAll('#tpmodal [data-i]'), function (n) { var miss = s.req.indexOf(+n.dataset.i) > -1 && !n.value.trim(); n.classList.toggle('bad', miss); if (miss) bad = true; });
@@ -228,8 +245,7 @@
     } else if (kind === 'vitals') {
       var observation = HIS.vitals.record(p.id, { bp: v[0], hr: v[1], temp: v[2], spo2: v[3], note: v[5] });
       if (!observation.ok) { tip(observation.error); return false; }
-      var reading = 'BP ' + v[0].replace(/\s*mmHg$/i, '') + ' \u00b7 HR ' + v[1].replace(/\s*bpm$/i, '') + ' \u00b7 ' + v[2] + ' \u00b7 SpO\u2082 ' + v[3];
-      r.vit.forEach(function (m) { if (m[1] === 'Next vitals due') m[1] = reading; if (m[0] === 'Pain score' && v[4]) m[1] = v[4]; });
+      r.vit.forEach(function (m) { if (m[0] === 'Pain score' && v[4]) m[1] = v[4]; });
       if (!st.vitDone[p.id] && st.vitDue > 0) { st.vitDone[p.id] = true; st.vitDue--; }
       msg = 'Vitals saved for ' + p.name;
     } else {

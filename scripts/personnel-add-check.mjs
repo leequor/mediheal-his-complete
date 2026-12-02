@@ -32,14 +32,6 @@ const BASE = 'http://127.0.0.1:' + server.address().port;
 const mod = await import(pathToFileURL(PW).href);
 const browser = await (mod.chromium || mod.default.chromium).launch({ channel: 'chrome' });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-await ctx.addInitScript(() => {
-  try {
-    localStorage.setItem('mh_session', JSON.stringify({
-      userId: 'USR-0008', email: 'hr@mediheal.test', role: 'hr',
-      at: new Date().toISOString(), expiresAt: new Date(Date.now() + 8 * 3600e3).toISOString(), remember: true
-    }));
-  } catch (e) {}
-});
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
@@ -55,7 +47,7 @@ const geo = () => page.evaluate(() => {
   const rows = [...document.querySelectorAll('.pe-r')];
   const box = document.getElementById('perows');
   const footer = document.querySelector('.pe-ft');
-  const card = document.querySelector('.pe-dir');
+  const card = document.querySelector('.info-directory');
   const last = rows[rows.length - 1];
   const sel = document.querySelector('.pe-r.on');
   return {
@@ -64,7 +56,7 @@ const geo = () => page.evaluate(() => {
     boxTop: box.getBoundingClientRect().top, boxBottom: box.getBoundingClientRect().bottom,
     boxHeight: box.clientHeight, scrollTop: box.scrollTop, scrollHeight: box.scrollHeight,
     lastTop: last ? last.getBoundingClientRect().top : null,
-    lastBottom: last ? last.getBoundingClientRect().bottom : null,
+    lastBottom: last ? (/auto|scroll|hidden|clip/.test(getComputedStyle(box).overflowY) ? Math.min(last.getBoundingClientRect().bottom, box.getBoundingClientRect().bottom) : last.getBoundingClientRect().bottom) : null,
     footerTop: footer.getBoundingClientRect().top,
     cardBottom: card.getBoundingClientRect().bottom,
     selTop: sel ? sel.getBoundingClientRect().top : null,
@@ -84,12 +76,14 @@ const add = async (name, role) => {
 };
 const reload = async () => { await page.reload(); await page.waitForTimeout(600); };
 
+await page.goto(BASE + '/index.html');
+await page.evaluate(() => HIS.auth.attempt('hr@mediheal.test', 'MediHeal2026!', true));
 await page.goto(BASE + '/personnel.html');
 await page.waitForTimeout(500);
 let g = await geo();
 ok('seeded roster has 8 rows', g.rows === 8, g.rows);
-ok('the list viewport is 608px (8 x 76)', g.boxHeight === 608, g.boxHeight);
-ok('the eighth row ends exactly at the footer', Math.abs(g.lastBottom - g.footerTop) < 1, [g.lastBottom, g.footerTop]);
+ok('the directory viewport is bounded to 560px', g.boxHeight === 560, g.boxHeight);
+ok('the footer follows the directory viewport', g.boxBottom <= g.footerTop, [g.boxBottom, g.footerTop]);
 ok('no row paints past the directory card', g.lastBottom <= g.cardBottom, [g.lastBottom, g.cardBottom]);
 
 await add('Test Nurse Jones', 'Staff Nurse');

@@ -111,7 +111,7 @@ async function open(ctx) {
     };
   });
   ok('billing summary counts only this patient\'s invoices', r.billCount === 1, 'invoices=' + r.billCount);
-  ok('outstanding balance equals the ledger balance', r.cards.some(c => c === '\u20b17,360'), r.cards.join(' | '));
+  ok('outstanding balance equals the ledger balance', r.cards.some(c => c.startsWith('\u20b1') && Number(c.replace(/[^\d.-]/g, '')) === r.bal), r.cards.join(' | '));
   ok('appointment count is scoped to the patient', r.appts === 1, 'appts=' + r.appts);
   await ctx.close();
 }

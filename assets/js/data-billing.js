@@ -109,4 +109,5 @@ window.HIS = window.HIS || {};
   });
 
   HIS.billing = api;
+  HIS.billing.create = HIS.store.atomic(HIS.billing.create);
 })();

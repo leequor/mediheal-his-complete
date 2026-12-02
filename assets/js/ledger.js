@@ -181,13 +181,13 @@
     var rows = all();
     var electronic = ELECTRONIC.indexOf(input.method) > -1;
     var tx = {
-      id: nextId(rows), kind: input.kind || 'payment',
+      id: nextId(rows), kind: 'payment',
       invoiceId: bill.id, patientId: bill.pt,
       method: input.method,
       reference: String(input.reference || '').trim() || (electronic ? '' : 'CASH-' + (rows.length + 1)),
       amount: toCentavos(amount),
       at: new Date().toISOString(),
-      cashier: input.cashier || actorName(),
+      cashier: actorName(), cashierId: actorId(),
       // An electronic payment cannot be marked settled by the hospital in a static demo.
       status: electronic ? 'pending' : 'posted',
       notes: String(input.notes || '').trim(),
@@ -216,9 +216,20 @@
     var i = rows.findIndex(function (t) { return t.id === id; });
     if (i < 0) return { ok: false, error: 'Transaction not found.' };
     if (rows[i].status !== 'pending') return { ok: false, error: 'Only a pending transaction can be confirmed.' };
+    var bill = billById(rows[i].invoiceId);
+    if (!bill) return { ok: false, error: 'The invoice behind this payment no longer exists.' };
+    if (!Number.isSafeInteger(rows[i].amount) || rows[i].amount <= 0) {
+      return { ok: false, error: 'The pending payment amount is invalid.' };
+    }
+    var current = sums(bill.id);
+    var available = invoiceCentavos(bill) - current.net - current.covered;
+    if (rows[i].amount > Math.max(0, available)) {
+      return { ok: false, error: 'The current outstanding balance is ' + peso(toPesos(Math.max(0, available))) + '. This payment cannot be confirmed.' };
+    }
     rows[i].status = 'posted';
     rows[i].confirmedAt = new Date().toISOString();
     rows[i].confirmedBy = actorName();
+    rows[i].confirmedById = actorId();
     save(rows);
     if (window.HIS.audit) {
       HIS.audit.append({
@@ -264,7 +275,7 @@
       id: nextId(rows), kind: 'refund', invoiceId: bill.id, patientId: bill.pt,
       method: input.method || 'Cash', reference: String(input.reference || '').trim(),
       amount: toCentavos(amount), at: new Date().toISOString(),
-      cashier: input.cashier || actorName(), status: 'posted',
+      cashier: actorName(), cashierId: actorId(), status: 'posted',
       notes: String(input.notes || '').trim(), seeded: false
     };
     rows.push(tx);
@@ -357,7 +368,7 @@
       id: nextId(rows), kind: 'credit', invoiceId: bill.id, patientId: bill.pt,
       method: input.method || 'Cash', reference: String(input.reference).trim(),
       amount: toCentavos(amount), at: new Date().toISOString(),
-      cashier: input.cashier || actorName(), status: 'posted',
+      cashier: actorName(), cashierId: actorId(), status: 'posted',
       notes: String(input.notes || '').trim(), seeded: false
     };
     rows.push(tx);
@@ -375,6 +386,28 @@
   function creditOf(bill) {
     if (!bill) return 0;
     return toPesos(sums(bill.id).credited);
+  }
+
+  // Daily cashier collections use the effective POSTING instant, never the invoice date.
+  // Legacy display-name-only transactions deliberately remain unattributed.
+  function postingDay(instant) {
+    var d = new Date(instant);
+    if (!isFinite(d.getTime())) return null;
+    var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d);
+    var p = {}; parts.forEach(function (part) { p[part.type] = part.value; });
+    return p.year + '-' + p.month + '-' + p.day;
+  }
+  function cashierDailySummary(cashierId, now) {
+    var day = postingDay(now == null ? new Date() : now), collected = 0, refunded = 0, payments = 0, refunds = 0;
+    var rows = all().filter(function (t) {
+      return !!cashierId && t.cashierId === cashierId && t.status === 'posted' &&
+        (t.kind === 'payment' || t.kind === 'refund') && postingDay(t.confirmedAt || t.at) === day;
+    });
+    rows.forEach(function (t) {
+      if (t.kind === 'payment') { collected += t.amount; payments++; }
+      else { refunded += t.amount; refunds++; }
+    });
+    return { day: day, collected: toPesos(collected), refunded: toPesos(refunded), payments: payments, refunds: refunds, transactions: rows };
   }
 
   // ---- aggregates ---------------------------------------------------------------------------
@@ -521,11 +554,15 @@
 
   // ---- helpers ------------------------------------------------------------------------------
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
   function actorName() {
     var a = window.HIS && HIS.auth && HIS.auth.account();
     return a ? a.name : 'system';
+  }
+  function actorId() {
+    var a = window.HIS && HIS.auth && HIS.auth.account();
+    return a ? a.id : null;
   }
   function roleLabel() {
     var a = window.HIS && HIS.auth && HIS.auth.account();
@@ -544,11 +581,19 @@
     recordCoverage: recordCoverage, COVERAGE_KINDS: COVERAGE_KINDS, sums: sums,
     recordCredit: recordCredit, creditOf: creditOf,
     coveredOf: coveredOf, totals: totals, byMethod: byMethod, byPayer: byPayer,
+    cashierDailySummary: cashierDailySummary, postingDay: postingDay,
     invariants: invariants, reconcile: reconcile
   };
   ['recordPayment', 'confirm', 'void', 'refund', 'recordCoverage', 'recordCredit'].forEach(function (name) {
     var fn = HIS.ledger[name]; HIS.ledger[name] = HIS.store.atomic(function () {
-      if (!HIS.rbac.can('money')) return { ok: false, error: 'Only Billing and Finance can record money movements.' };
+      var permission = { recordPayment: 'payment', confirm: 'verifyPayment', void: 'voidTransaction', refund: 'refund', recordCoverage: 'coverage', recordCredit: 'credit' }[name];
+      if (!HIS.rbac.can(permission)) return { ok: false, error: 'Your role cannot perform this financial action. Refer it to Billing & Finance.' };
+      if (name === 'recordPayment' && arguments[0] && arguments[0].kind && arguments[0].kind !== 'payment') return { ok: false, error: 'Use the authorized workflow for this transaction kind.' };
+      if (name === 'confirm') {
+        var transactionId = arguments[0];
+        var tx = all().filter(function (t) { return t.id === transactionId; });
+        if (tx[0] && tx[0].kind !== 'payment') return { ok: false, error: 'Only payment intents can be verified here.' };
+      }
       return fn.apply(null, arguments);
     });
   });

@@ -229,7 +229,7 @@
       var e = HIS.encounters.open({
         patientId: p.id, kind: 'inpatient', dept: bed.dept,
         provider: input.attending || p.doctor || '',
-        admittedAt: at, notes: String(input.diagnosis).trim()
+        openedAt: at, notes: String(input.diagnosis).trim()
       });
       if (e.ok) enc = e.encounter;
       else if (e.encounter) enc = e.encounter; // already open — reuse rather than fail the admission
@@ -300,7 +300,7 @@
     if (occ) return { ok: false, error: 'Bed ' + to.label + ' is occupied by ' + occ.patientId + '.' };
     if (bedStatus(to.id) !== 'available') return { ok: false, error: 'Bed ' + to.label + ' is ' + bedStatus(to.id) + '.' };
 
-    var at = input.at || new Date().toISOString();
+    var at = input.at || clock().toISOString();
     if (!isFinite(Date.parse(at)) || Date.parse(at) < Date.parse(a.admittedAt)) return { ok: false, error: 'Enter a valid transfer date on or after admission.' };
     a.transfers = (a.transfers || []).concat([{
       at: at,
@@ -521,9 +521,14 @@
     if (!a) return { ok: false, error: 'Admission not found.' };
     if (a.status !== 'discharged') return { ok: false, error: 'Only a discharged admission can be reopened.' };
     if (!String(reason || '').trim()) return { ok: false, error: 'Reopening a discharge needs a reason.' };
+    if (activeForPatient(a.patientId)) return { ok: false, error: 'This patient already has another active admission. Close or reverse that episode first.' };
     if (bedStatus(a.bedId) === 'occupied') {
       return { ok: false, error: 'Bed ' + a.bedLabel + ' has since been given to another patient.' };
     }
+    var episode = window.HIS.encounters && HIS.encounters.byId(a.encounterId);
+    if (!episode || episode.patientId !== a.patientId) return { ok: false, error: 'The admission encounter could not be verified.' };
+    var reopened = HIS.encounters.reopenAdmission(a.encounterId, a.id, reason);
+    if (!reopened.ok) return reopened;
     a.dischargeHistory = (a.dischargeHistory || []).concat([Object.assign({}, a.discharge, { reversedAt: new Date().toISOString(), reversedBy: actor(), reverseReason: String(reason).trim() })]);
     a.discharge = null;
     a.status = 'active';
@@ -549,7 +554,7 @@
   }
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function actor() {
     var a = window.HIS && HIS.auth && HIS.auth.account();
@@ -575,4 +580,5 @@
     billableDates: billableDates, bedAt: bedAt, stayDays: stayDays, postedRoomCharges: postedRoomCharges,
     clock: clock, stats: stats
   };
+  ['setBedState', 'admit', 'transfer', 'accrue', 'discharge', 'cancelDischarge'].forEach(function (name) { HIS.admissions[name] = HIS.store.atomic(HIS.admissions[name]); });
 })();

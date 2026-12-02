@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang='en'><head>
+<html lang='en-PH'><head>
 <meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Patient portal · MediHeal</title>
 <link rel='icon' type='image/png' href='assets/img/logo-mark.png'>
 <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@300;400;500;600;700&family=Outfit:wght@700&display=swap' rel='stylesheet'>
 <link rel='stylesheet' href='assets/css/tokens.css'><link rel='stylesheet' href='assets/css/portal.css'>
-<link rel='stylesheet' href='assets/css/responsive.css'></head><body class='pt'>
+<link rel='stylesheet' href='assets/css/responsive.css'><link rel='stylesheet' href='assets/css/refinement.css'><link rel='stylesheet' href='assets/css/information.css'></head><body class='pt'>
+<a class='pt-skip' href='#pt-main-content'>Skip to main content</a>
 <!-- Addition (not in Figma): public patient portal. Design supplied by the owner from the emailed
      prototype. M5 replaced the prototype's placeholder "you're signed in" card with a real
      patient experience that reads the SHARED hospital records through HIS.registry — the same
@@ -25,7 +26,7 @@
       <a class='pt-btn sm' href='#signin'>Sign In</a>
     </div>
   </header>
-  <main class='pt-hero'>
+  <div class='pt-hero' data-main-content role='main' tabindex='-1'>
     <div>
       <span class='pt-eyebrow'>Patient portal</span>
       <h1>Your care, your records, in one place.</h1>
@@ -55,7 +56,7 @@
       </div>
       <p class='pt-preview-note'>Illustrative interface — no patient information.</p>
     </div>
-  </main>
+  </div>
 </section>
 
 <!-- SIGN UP -->
@@ -67,7 +68,7 @@
       <a class='pt-btn sm' href='#signin'>Sign in</a>
     </div>
   </header>
-  <form class='pt-panel wide' id='pt-signup' novalidate>
+  <form class='pt-panel wide' id='pt-signup' data-main-content role='main' tabindex='-1' novalidate>
     <div class='pt-panel-head'>
       <div>
         <h2>Create your account</h2>
@@ -141,7 +142,7 @@
       <li><b>Billing</b><span>Itemised statements and payments</span></li>
     </ul>
   </aside>
-  <form class='pt-panel card' id='pt-signin' novalidate>
+  <form class='pt-panel card' id='pt-signin' data-main-content role='main' tabindex='-1' novalidate>
     <h2>Sign in</h2>
     <p class='pt-muted'>Enter your email and password to access your medical profile.</p>
     <label class='pt-label'>Email address<input class='pt-input' id='pt-si-email' type='email' name='email' required placeholder='name@example.com' autocomplete='username'></label>
@@ -172,7 +173,7 @@
     <a class='pt-brand' href='#landing'><img class='pt-mark' src='assets/img/logo-mark.png' alt=''><span>MediHeal</span></a>
     <a class='pt-btn sm ghost' href='#signin'>Back to sign in</a>
   </header>
-  <div class='pt-steps'>
+  <div class='pt-steps' data-main-content role='main' tabindex='-1'>
     <div class='pt-step on' data-step='1'>
       <h2>Forgot your password?</h2><span class='pt-pill'>Step 1 &middot; Request code</span>
       <p class='pt-muted'>Enter the email linked to your patient account.</p>
@@ -237,7 +238,7 @@
           <span>For emergencies call 911.</span>
         </div>
       </aside>
-      <main class='pt-wrap' id='pt-stage'><!-- rendered by portal.js --></main>
+      <div class='pt-wrap' id='pt-stage' data-main-content role='main' tabindex='-1'><!-- rendered by portal.js --></div>
     </div>
   </div>
 </section>
@@ -245,7 +246,7 @@
 <script src='assets/js/data.js'></script>
 <script src='assets/js/store.js'></script>
 <script src='assets/js/audit.js'></script>
-<script src='assets/js/kit.js'></script>
+<script src='assets/js/kit.js'></script><script src='assets/js/information.js'></script>
 <script src='assets/js/data-records.js'></script>
 <script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/admissions.js'></script>
 <script src='assets/js/data-consultation.js'></script>

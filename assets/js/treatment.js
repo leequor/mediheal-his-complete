@@ -35,7 +35,7 @@
   function saveState() {
     var o = HIS.store.get(KEY, { plans: {} }); o.plans = o.plans || {}; o.stock = st.stock;
     var p = byId(st.sel); o.plans[p.id] = { pstat: p.pstat || '', type: p.type, f: { meds: p.f.meds, next: p.f.next, procs: p.f.procs, care: p.f.care } };
-    HIS.store.set(KEY, o);
+    return HIS.store.set(KEY, o);
   }
   (function loadState() {
     var o = HIS.store.get(KEY, null);
@@ -75,9 +75,9 @@
     h += at('tp-ico', 88, 224, ic('group', 22, 1.7));
     h += at('tp-v1', 152, 226.5, (T.plans.length - stopped) + ' active plans') + at('tp-l', 152, 252.5, 'Treatment queue');
     h += at('tp-sd', 295, 229, '');
-    h += at('tp-v2', 316, 228.5, '3 due for review') + at('tp-l', 316, 250.5, 'Reviews due this week');
+    h += at('tp-v2', 316, 228.5, done + ' completed plans') + at('tp-l', 316, 250.5, 'Completed plans');
     h += at('tp-sd', 455, 229, '');
-    h += at('tp-v2', 476, 228.5, (2 + done) + ' completed') + at('tp-l', 476, 250.5, 'Updated Aug 31, 2026');
+    h += at('tp-v2', 476, 228.5, T.plans.length + ' plans on file') + at('tp-l', 476, 250.5, 'Updated Aug 31, 2026');
     h += "<button class='tp-a tp-rx' data-modal='rx'>" + ic('userplus', 20, 1.8) + '<span>Prescribe</span></button>';
     h += "<button class='tp-a tp-btn2' data-modal='status' style='left:1265px;top:227px;width:87px'>" + ic('pencil', 16, 1.8) + '<span>Status</span></button>';
     return h;
@@ -232,11 +232,16 @@
         bt: 'Bed available', bx: bedNote(ward0, bed0) };
     }
     if (kind === 'results') {
-      var tname = String(f.next || '').replace(/^Awaiting result:\s*/i, '').replace(/\s*\(.*\)$/, '') || 'Troponin I';
-      return { title: 'Test results', sub: tname + ' \u00b7 ' + p.name + ' \u00b7 ' + p.id + ' \u00b7 Aug 31, 2026',
-        l: ['Result', 'Reference range', 'Ordered by', 'Status', 'Interpretation', "Doctor's notes"],
-        v: G ? ['0.42 ng/mL (High)', 'Below 0.04 ng/mL', 'Dr. Laurice Laureta', 'Completed \u00b7 Aug 31, 2:15 PM', 'Elevated troponin, consistent with myocardial injury', 'Result reviewed. Continue the cardiac plan; repeat troponin in 6 hours.']
-             : ['Pending', '\u2014', f.attending, 'Completed \u00b7 Aug 31, 2:15 PM', 'Awaiting clinician review', ''] };
+      var tname = String(f.next || '').replace(/^Awaiting result:\s*/i, '').replace(/\s*\(.*\)$/, '');
+      var orders = (HIS.lab ? HIS.lab.forPatient(p.id) : []).filter(function (o) { return !tname || o.test === tname; });
+      var order = orders.slice().reverse().sort(function (a, b) { return Date.parse(b.orderedAt) - Date.parse(a.orderedAt); })[0];
+      var result = order && order.status === 'Validated' ? order.result : null;
+      return { title: 'Test results', sub: (tname || (order && order.test) || 'Laboratory') + ' \u00b7 ' + p.name + ' \u00b7 ' + p.id,
+        l: ['Result', 'Reference range', 'Ordered by', 'Status', 'Laboratory flag', 'Laboratory notes'],
+        v: [result ? [result.value, result.unit].filter(Boolean).join(' ') : 'Awaiting validated result',
+          result ? result.reference || NA : NA, order ? order.orderedBy || NA : NA,
+          result ? 'Validated \u00b7 ' + HIS.format.dateTime(order.correctedAt || order.validatedAt) : order ? order.status + ' \u00b7 not released' : 'No laboratory order recorded',
+          result ? result.flag || NA : NA, result ? result.notes || 'No laboratory notes recorded' : 'Results appear after laboratory validation.'] };
     }
     return { title: 'Update treatment status', sub: p.name + ' \u00b7 ' + p.id + ' \u00b7 ' + f.department, ok: 'Update status', req: [2],
       l: ['Treatment', 'Current status', 'New status', 'Updated by', 'Reason for change', 'Status notes'],
@@ -306,7 +311,7 @@
   }
 
   function render(keepFocus) {
-    wrap.innerHTML = top() + directory() + profile() + "<div id='tpmenu'>" + menu() + "</div><div id='tpmodal'>" + modal() + '</div>';
+    wrap.innerHTML = HIS.info.masterDetail(top(), directory(), profile(), 'tp', 'patient') + "<div id='tpmenu'>" + menu() + "</div><div id='tpmodal'>" + modal() + '</div>';
     if (st.modal === 'bed') wireBed();
     if (keepFocus) { var q = document.getElementById('tpq'); q.focus(); var c = st.caret == null ? q.value.length : st.caret; q.setSelectionRange(c, c); }
   }
@@ -316,7 +321,37 @@
   function vals() { var o = []; [].forEach.call(document.querySelectorAll('#tpmodal [data-i]'), function (n) { o[+n.dataset.i] = n.value.trim(); }); return o; }
   function qtyOf(v) { return parseInt(String(v || '').replace(/[^0-9]/g, ' ').trim().split(' ')[0], 10) || 0; }
 
-  function confirm() { if (confirm0() !== false) saveState(); }
+  function confirm() {
+    var previous = JSON.parse(JSON.stringify(st)), plans = JSON.parse(JSON.stringify(T.plans)), draft = vals();
+    var result = HIS.store.transaction(function () {
+      if (confirm0() === false) return { ok: false };
+      if (!saveState()) return { ok: false, error: 'The treatment plan could not be saved. Please retry.' };
+      return { ok: true };
+    });
+    if (!result.ok) {
+      Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, previous); T.plans = plans;
+      if (result.error) { render(); document.querySelectorAll('#tpmodal [data-i]').forEach(function (n) { n.value = draft[+n.dataset.i] || ''; }); tip(result.error); }
+    }
+  }
+  function calendarDay(value) {
+    var text = String(value || '').trim(), match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text), year, month, day;
+    if (match) { year = Number(match[1]); month = Number(match[2]); day = Number(match[3]); }
+    else {
+      match = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(text);
+      if (!match) return null;
+      var months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+      month = months.findIndex(function (name) { return match[1].toLowerCase() === name || match[1].toLowerCase() === name.slice(0, 3); }) + 1;
+      year = Number(match[3]); day = Number(match[2]);
+    }
+    if (year < 100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+    var iso = String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) === iso ? iso : null;
+  }
+  function admissionActionAt(date, admission) {
+    var midnight = date + 'T00:00:00+08:00', start = Date.parse(midnight), admitted = Date.parse(admission.admittedAt);
+    // A date-only action on the admission day must not precede arrival in Manila.
+    return admitted >= start && admitted < start + 86400000 ? admission.admittedAt : midnight;
+  }
   function confirm0() {
     var action = st.modal === 'pharmacy' ? 'pharmacyWork' : st.modal === 'bed' ? 'admission' : 'prescribe';
     if (['results', 'dispensed'].indexOf(st.modal) < 0 && !HIS.rbac.can(action)) { tip('Your account cannot change this record.'); return false; }
@@ -324,6 +359,11 @@
     var req = s.req.slice(); if (kind === 'status' && /cancel/i.test(v[2] || '')) req.push(4);
     [].forEach.call(document.querySelectorAll('#tpmodal [data-i]'), function (n) { var miss = req.indexOf(+n.dataset.i) > -1 && !n.value.trim(); n.classList.toggle('bad', miss); if (miss) bad = true; });
     if (bad) { tip(kind === 'status' ? 'Enter the new status (a reason is required to cancel)' : 'Fill in the highlighted fields'); return false; }
+    var dateIndex = kind === 'proc' ? 3 : 2, date = null;
+    if (['bed', 'summary', 'proc'].indexOf(kind) > -1) {
+      date = calendarDay(v[dateIndex]);
+      if (!date) { document.querySelector('#tpmodal [data-i="' + dateIndex + '"]').classList.add('bad'); tip('Enter a real calendar date, such as Aug 31, 2026 or 2026-08-31.'); return false; }
+    }
     var msg;
     if (kind === 'pharmacy') {
       var n = qtyOf(v[2]), have = onHand(v[0]);
@@ -348,7 +388,7 @@
     if (kind === 'summary') {
       var active = HIS.admissions.activeForPatient(p.id);
       if (!active) { tip('There is no active admission to discharge.'); return false; }
-      var discharged = HIS.store.transaction(function () { return HIS.admissions.discharge(active.id, { disposition: 'Discharged home', summary: v[5], note: v.slice(0, 5).join(' · '), at: HIS.admissions.clock().toISOString() }); });
+      var discharged = HIS.store.transaction(function () { return HIS.admissions.discharge(active.id, { disposition: 'Discharged home', summary: v[5], note: v.slice(0, 5).join(' · '), at: admissionActionAt(date, active) }); });
       if (!discharged.ok) { tip(discharged.error); return false; }
       p.pstat = 'done'; f.next = 'Discharged on ' + v[2]; st.modal = ''; render(); tip('Discharge summary saved for ' + p.name); return true;
     }
@@ -394,7 +434,7 @@
       }
       var wardName = String(v[0]).replace(/\s*Ward$/i, '');
       var existing = ad2.activeForPatient(p.id);
-      var assigned = HIS.store.transaction(function () { return existing ? ad2.transfer(existing.id, { bedId: view.id, reason: v[5] || 'Assigned from treatment plan' }) : ad2.admit({ patientId: p.id, bedId: view.id, diagnosis: f.pdx || p.sub, attending: v[3] }); });
+      var assigned = HIS.store.transaction(function () { return existing ? ad2.transfer(existing.id, { bedId: view.id, reason: v[5] || 'Assigned from treatment plan', at: admissionActionAt(date, existing) }) : ad2.admit({ patientId: p.id, bedId: view.id, diagnosis: f.pdx || p.sub, attending: v[3], admittedAt: date + 'T00:00:00+08:00' }); });
       if (!assigned.ok) { tip(assigned.error); return false; }
       f.care = 'Inpatient \u00b7 ' + wardName + ', ' + bedLabel;
       p.type = 'Inpatient';

@@ -52,9 +52,18 @@ for (const pg of PAGES) {
     // Interactive targets under 24x24. WCAG 2.5.8 measures the area that actually receives the
     // pointer, so an invisible expander (::before/::after) counts: probe past the painted box.
     document.querySelectorAll('button,a,[role=button]').forEach(e => {
+      // A visually hidden control revealed only on keyboard focus (a skip link) has no pointer
+      // target while clipped; measure it in the focused state in which it can actually be used.
+      const revealOnFocus = getComputedStyle(e).clipPath !== 'none' && e.matches('a.skip-link,a.pt-skip');
+      if (revealOnFocus) e.focus({ preventScroll: true });
       let r = e.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      // elementFromPoint only sees the viewport: bring rows that are below the fold into view first
+      // elementFromPoint only sees the viewport: temporarily bring rows below the fold into view.
+      // Restore every scroll container afterwards so this measurement cannot change later collision
+      // checks (nested lists used to produce false overlap findings after scrollIntoView).
+      const scrollState = [];
+      for (let n = e; n; n = n.parentElement) scrollState.push([n, n.scrollLeft, n.scrollTop]);
+      const windowScroll = [scrollX, scrollY];
       if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) {
         e.scrollIntoView({ block: 'center', inline: 'center' });
         r = e.getBoundingClientRect();
@@ -65,6 +74,9 @@ for (const pg of PAGES) {
       const effW = r.width + span(-1, 0) + span(1, 0);
       const effH = r.height + span(0, -1) + span(0, 1);
       if (effW < 24 || effH < 24) out.tinyTargets.push(((e.textContent||'').trim().slice(0, 14) || e.tagName) + ' painted ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' effective ' + Math.round(effW) + 'x' + Math.round(effH));
+      for (const [node, left, top] of scrollState) { node.scrollLeft = left; node.scrollTop = top; }
+      window.scrollTo(windowScroll[0], windowScroll[1]);
+      if (revealOnFocus) e.blur();
     });
     // controls in the same row that do not share a baseline (misalignment)
     const rows = [...document.querySelectorAll('.bl-act,.ad-acts,.pr-acts,.at-cbtns,.kit-actions,form')];

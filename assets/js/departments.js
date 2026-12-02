@@ -10,7 +10,7 @@
     var o = HIS.store ? HIS.store.get(EXTRA_KEY, null) : null;
     return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
   }
-  function saveExtras(o) { if (HIS.store) HIS.store.set(EXTRA_KEY, o); }
+  function saveExtras(o) { return HIS.store ? HIS.store.set(EXTRA_KEY, o) : false; }
   function initialsOf(name) {
     return String(name || '').replace(/^Dr\.?\s*/i, '').split(/\s+/).filter(Boolean).slice(0, 2)
       .map(function (w) { return w[0].toUpperCase(); }).join('');
@@ -32,14 +32,14 @@
     stage.className = 'stage dp';
     const tot = D.reduce((a, d) => ({ doc: a.doc + d.doctors, nur: a.nur + d.nurses, beds: a.beds + d.beds, occ: a.occ + d.occ }), { doc: 0, nur: 0, beds: 0, occ: 0 });
     const stats = [['Total departments', D.length, 'Departments listed'], ['Total doctors', tot.doc, 'Across ' + D.length + ' departments'], ['Nursing staff', tot.nur, 'Across ' + D.length + ' departments'], ['Total beds', tot.beds, tot.occ + ' occupied']];
-    let h = "<h1 class='dp-title'>Departments</h1><div class='dp-sub'>Occupancy, staffing and revenue by department · Monday, August 31, 2026</div>" + search(q);
+    let h = "<h1 class='dp-title'>Departments</h1><div class='dp-sub'>Browse departments A–Z for staffing, beds and activity.</div>" + search(q);
     stats.forEach((s, i) => { h += "<div class='dp-stat' style='left:" + [32, 380.5, 729, 1077.5][i] + "px'><span class='l'>" + s[0] + "</span><span class='n'>" + s[1] + "</span><span class='s'>" + s[2] + '</span></div>'; });
-    D.forEach(d => {
-      const minis = [[d.doctors, 'Doctors'], [d.nurses, 'Nurses'], [d.opd, 'OPD today'], [d.occ + '/' + d.beds, 'Beds']];
+    D.slice().sort((a, b) => a.name.localeCompare(b.name, 'en-PH')).forEach(d => {
+      const minis = [[d.doctors, 'Doctors'], [d.nurses, 'Nurses'], [d.opd, 'Outpatients today'], [d.occ + '/' + d.beds, 'Beds']];
       h += "<section class='dp-card' data-slug='" + d.slug + "' data-t='" + esc((d.name + ' ' + d.head + ' ' + d.tags.join(' ')).toLowerCase()) + "' tabindex='0'>" +
         "<i class='dp-ic'>" + ICO.plus(17, '#1a5379') + '</i>' +
         "<b class='dp-name'>" + esc(d.name) + "</b><span class='dp-doc'>" + esc(d.head) + '</span>' +
-        "<b class='dp-rev'>" + esc(d.rev) + "</b><span class='dp-revl'>Aug revenue</span>" +
+        "<b class='dp-rev'>" + esc(d.rev) + "</b><span class='dp-revl'>August 2026 revenue</span>" +
         minis.map((m, i) => "<div class='dp-mini' style='left:" + (24 + i * 160) + "px'><b>" + m[0] + '</b><i>' + m[1] + '</i></div>').join('') +
         "<span class='dp-ol'>Bed occupancy</span><b class='dp-op'>" + d.pct + "%</b>" +
         "<div class='dp-track'><span class='dp-fill' style='width:" + (d.pct * 6.3).toFixed(1) + "px'></span></div>" +
@@ -67,8 +67,8 @@
     document.title = d.dname + ' \u00b7 Departments \u00b7 MediHeal';
     stage.className = 'stage dp dt';
     const added = (extras()[d.slug] || []).map(function (p) { return [initialsOf(p.name), p.name, p.role]; });
-    const rowsAll = added.concat(d.rows);
-    const stats = [[d.doctors, 'Doctors'], [d.nurses, 'Nurses'], [d.opd, 'OPD today'], [d.occ + '/' + d.beds, 'Beds']];
+    const rowsAll = added.concat(d.rows).sort((a, b) => a[1].localeCompare(b[1], 'en-PH'));
+    const stats = [[d.doctors, 'Doctors'], [d.nurses, 'Nurses'], [d.opd, 'Outpatients today'], [d.occ + '/' + d.beds, 'Beds']];
     let h = "<button class='dp-back' aria-label='Back to Departments' data-act='back'>" + ICO.back + '</button>' +
       "<h1 class='dp-title'>" + esc(d.dname) + "</h1><div class='dp-sub'>" + esc(d.head + ' \u00b7 ' + d.role) + '</div>' + search('');
     stats.forEach((s, i) => { h += "<div class='dp-card dd-stat' style='left:" + [32, 380.5, 729, 1077.5][i] + "px'><span class='n'>" + s[0] + "</span><span class='l'>" + s[1] + "</span><span class='p'>" + ICO.plus(12, '#1a5379') + '</span></div>'; });
@@ -77,7 +77,7 @@
     rowsAll.forEach((r, i) => {
       h += "<div class='dp-row' data-t='" + esc((r[1] + ' ' + r[2]).toLowerCase()) + "' style='top:" + (73.2 + 60 * i).toFixed(1) + "px'><div class='dp-av'><span>" + esc(r[0]) + "</span></div><b class='dp-dn'>" + esc(r[1]) + "</b><span class='dp-dm'>" + esc(r[2]) + "</span><span class='dp-badge'>On duty</span></div>";
     });
-    h += '</section>';
+    h += "<p class='dp-detail-empty' role='status' hidden>No doctors match this search.</p></section>";
     stage.innerHTML = h;
     const inp = document.getElementById('dpq');
     inp.addEventListener('input', () => {
@@ -85,6 +85,7 @@
       let n = 0;
       stage.querySelectorAll('.dp-row').forEach(r => { const ok = !q || r.dataset.t.indexOf(q) > -1; r.hidden = !ok; if (ok) { r.style.top = (73.2 + 60 * n).toFixed(1) + 'px'; n++; } });
       stage.querySelector('.dp-duty').style.height = (87 + 60 * Math.max(n, 1)) + 'px';
+      stage.querySelector('.dp-detail-empty').hidden = n > 0;
     });
   }
 
@@ -130,8 +131,12 @@
         }
         const o = extras();
         o[slug] = (o[slug] || []).concat([{ name: chosen, role: document.getElementById('dpRole').value.trim() || ('Consultant · ' + d.dname) }]);
-        saveExtras(o);
-        if (window.HIS.audit) { try { HIS.audit.append({ who: (HIS.rbac.current() || {}).name || 'Staff', role: (HIS.rbac.current() || {}).label || 'Staff', what: 'Doctor added to ' + d.dname, entity: 'department:' + slug, before: null, after: chosen }); } catch (err2) { } }
+        const saved = HIS.store.transaction(function () {
+          if (!saveExtras(o)) return { ok: false, error: 'The doctor could not be saved. Please retry.' };
+          if (window.HIS.audit) HIS.audit.append({ who: (HIS.rbac.current() || {}).name || 'Staff', role: (HIS.rbac.current() || {}).label || 'Staff', what: 'Doctor added to ' + d.dname, entity: 'department:' + slug, before: null, after: chosen });
+          return { ok: true };
+        });
+        if (!saved.ok) { err.textContent = saved.error; return false; }
         HIS.kit.toast(chosen + ' added to ' + d.dname + '.');
         route();
         return true;

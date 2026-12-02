@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang='en'><head>
+<html lang='en-PH'><head>
 <meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Appointments · MediHeal</title>
 <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@300;400;500;600;700&family=Outfit:wght@700&display=swap' rel='stylesheet'>
@@ -23,7 +23,7 @@ textarea.ap-i{height:88px;padding:12px 14px;line-height:20px;resize:none;font-fa
 .ap-ok{left:508px;width:140px;background:#1c6d9c;color:#fff}
 .ap-ok.red{background:#c0392b}
 </style>
-<link rel='stylesheet' href='assets/css/responsive.css'></head><body data-page='appointments'>
+<link rel='stylesheet' href='assets/css/responsive.css'><link rel='stylesheet' href='assets/css/refinement.css'><link rel='stylesheet' href='assets/css/information.css'></head><body data-page='appointments'>
 <!-- Figma: Appointments 23:2289 (frame origin 4800,34000). New Appointment / Walk-In opens appointment-form.html (Figma 248:821). The Edit modal below is still temporary: Figma has no edit screen. -->
 <div class='stage'>
   <div id='kpis'></div>
@@ -42,7 +42,7 @@ textarea.ap-i{height:88px;padding:12px 14px;line-height:20px;resize:none;font-fa
     </div>
   </section>
 </div>
-<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/ui.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
+<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/information.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/ui.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
 <script>
 const $ = id => document.getElementById(id);
 // Appointments saved by appointment-form.html (session key mh_appts_extra via HIS.store, same tab).
@@ -53,13 +53,21 @@ const APPT_STATE = 'mh_appt_state';
 const apptEdits = HIS.store.get(APPT_STATE, {});
 HIS.appointments = HIS.appointments.map(a => Object.assign({}, a, (a.id && apptEdits[a.id]) || {}));
 function saveApptEdit(a, patch) {
-  if (!a || !a.id) return;
-  const all = HIS.store.get(APPT_STATE, {});
-  all[a.id] = Object.assign({}, all[a.id] || {}, patch);
-  HIS.store.set(APPT_STATE, all);
-  if (window.HIS.audit) HIS.audit.append({ who: 'Appointments', role: 'Front desk',
-    what: 'Appointment ' + a.id + ' ' + (a.patient || '') + ' — ' + Object.keys(patch).join(', ') + ' updated',
-    entity: 'appointment:' + a.id, before: a.status || '', after: patch.status || '' });
+  if (!a || !a.id) return { ok: false, error: 'Appointment not found.' };
+  const current = HIS.appointmentStore.all().find(row => row.id === a.id) || a;
+  if (['Cancelled', 'Completed'].includes(current.status) && patch.status && patch.status !== current.status) {
+    return { ok: false, error: 'A ' + current.status.toLowerCase() + ' appointment cannot change status. Create a new appointment instead.' };
+  }
+  return HIS.store.transaction(() => {
+    const all = HIS.store.get(APPT_STATE, {});
+    all[a.id] = Object.assign({}, all[a.id] || {}, patch);
+    if (!HIS.store.set(APPT_STATE, all)) return { ok: false, error: 'The appointment could not be saved. Please retry.' };
+    const actor = HIS.auth.account();
+    if (window.HIS.audit) HIS.audit.append({ who: actor ? actor.name : 'Appointments', role: 'Front desk',
+      what: 'Appointment ' + a.id + ' ' + (a.patient || '') + ' — ' + Object.keys(patch).join(', ') + ' updated',
+      entity: 'appointment:' + a.id, before: a.status || '', after: patch.status || '' });
+    return { ok: true };
+  });
 }
 $('sicon').innerHTML = svg('search', 16);
 $('picon').innerHTML = svg('plus', 16);
@@ -158,22 +166,17 @@ function form(a) {
     body: "<label>Patient</label><select name='patient' required>" + opts(patientOptions(a.patient), a.patient) + '</select>' +
       "<div class='row'><div><label>Date</label><input name='date' type='date' required value='" + (a.date || '2026-08-31') + "'></div><div><label>Time</label><input name='time' type='time' required value='" + (a.time || '09:00') + "'></div></div>" +
       "<label>Type</label><select name='kind'>" + opts(HIS.apptKinds, a.kind) + '</select>' +
-      "<div class='row'><div><label>Doctor</label><select name='doctor'>" + opts(HIS.doctors, a.doctor) + "</select></div><div><label>Status</label><select name='status'>" + opts(HIS.apptStatuses, a.status || 'Pending') + '</select></div></div>',
-    onSave: d => {
+      "<div class='row'><div><label>Doctor</label><select name='doctor'>" + opts(HIS.doctors, a.doctor) + "</select></div><div><label>Status</label><select name='status'>" + opts(['Cancelled', 'Completed'].includes(a.status) ? [a.status] : HIS.apptStatuses, a.status || 'Pending') + '</select></div></div>',
+    onSave: (d, err) => {
       const dt = new Date(d.date + 'T' + d.time);
-      const rec = { patient: d.patient, kind: d.kind, doctor: d.doctor, status: d.status, date: d.date, time: d.time,
+      const matches = HIS.registry.all().filter(p => p.name === d.patient);
+      const patient = d.patient === a.patient && a.pt ? HIS.registry.byId(a.pt) : matches.length === 1 ? matches[0] : null;
+      if (!patient) { err.textContent = 'Choose a uniquely identified patient from the registry. Ask Registration to resolve matching names first.'; return false; }
+      const rec = { patient: patient.name, pt: patient.id, kind: d.kind, doctor: d.doctor, status: d.status, date: d.date, time: d.time,
         when: HIS.fmtShort(dt) + ' \u2022 ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) };
-      if (a.i != null) {
-        const id = HIS.appointments[a.i].id;
-        HIS.appointments[a.i] = Object.assign({}, rec, { id: id });
-        saveApptEdit(HIS.appointments[a.i], rec);
-      } else {
-        const created = Object.assign({ id: 'APT-' + Date.now().toString().slice(-6) }, rec);
-        HIS.appointments.push(created);
-        const extra = HIS.store.get('mh_appts_extra', []);
-        extra.push(created); HIS.store.set('mh_appts_extra', extra);
-        saveApptEdit(created, rec);
-      }
+      const saved = a.i != null ? saveApptEdit(HIS.appointments[a.i], rec) : HIS.appointmentStore.create(rec);
+      if (!saved.ok) { err.textContent = saved.error || 'The appointment could not be saved. Please retry.'; return false; }
+      HIS.appointments = HIS.appointmentStore.all();
       render();
     }
   });
@@ -191,13 +194,16 @@ $('rows').onclick = e => {
     const i = +mo.dataset.more;
     const menu = document.createElement('div');
     menu.className = 'a-menu';
-    menu.innerHTML = "<button data-r='1'>Reschedule</button><button data-s='Completed'>Mark completed</button><button data-x='1'>Cancel appointment</button>";
+    menu.innerHTML = ['Cancelled', 'Completed'].includes(HIS.appointments[i].status)
+      ? '<button disabled>Appointment is ' + HIS.appointments[i].status.toLowerCase() + '</button>'
+      : "<button data-r='1'>Reschedule</button><button data-s='Completed'>Mark completed</button><button data-x='1'>Cancel appointment</button>";
     menu.onclick = ev => {
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.r) { actionModal('res', i); menu.remove(); return; }
       if (b.dataset.x) { actionModal('can', i); menu.remove(); return; }
-      HIS.appointments[i].status = b.dataset.s;
-      saveApptEdit(HIS.appointments[i], { status: b.dataset.s });   // the row menu must persist too
+      const saved = saveApptEdit(HIS.appointments[i], { status: b.dataset.s });
+      if (!saved.ok) { HIS.kit.toast(saved.error); return; }
+      HIS.appointments = HIS.appointmentStore.all();
       render();
     };
     mo.closest('.a-act').appendChild(menu);
@@ -244,12 +250,13 @@ function actionModal(kind, i) {
         date: d, time: t, doctor: layer.querySelector('[name=doctor]').value,
         when: HIS.fmtShort(dt) + ' • ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
       };
-      Object.assign(HIS.appointments[i], patch);
-      saveApptEdit(HIS.appointments[i], patch);
+      const saved = saveApptEdit(HIS.appointments[i], patch);
+      if (!saved.ok) { HIS.kit.toast(saved.error); return; }
     } else {
-      HIS.appointments[i].status = 'Cancelled';
-      saveApptEdit(HIS.appointments[i], { status: 'Cancelled' });
+      const saved = saveApptEdit(HIS.appointments[i], { status: 'Cancelled' });
+      if (!saved.ok) { HIS.kit.toast(saved.error); return; }
     }
+    HIS.appointments = HIS.appointmentStore.all();
     closeAp(); render();
   };
   document.addEventListener('keydown', function esc(ev) { if (ev.key === 'Escape') { closeAp(); document.removeEventListener('keydown', esc); } });

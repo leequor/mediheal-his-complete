@@ -28,7 +28,7 @@
 .rf-ht{margin:0;font:700 16.5px/21.6px var(--font-inter,Inter),sans-serif;color:#1c2b30;white-space:nowrap}
 .rf-hs{margin:3px 0 0;font:400 13px/17.55px var(--font-inter,Inter),sans-serif;color:#6f8890}
 .rf-row{display:grid;column-gap:20px;margin-bottom:20px}
-.rf-row.c3{grid-template-columns:repeat(3,1fr)}.rf-row.c2{grid-template-columns:repeat(2,1fr)}.rf-row.c1{grid-template-columns:1fr}
+.rf-row.c4{grid-template-columns:repeat(3,1fr) .6fr}.rf-row.c3{grid-template-columns:repeat(3,1fr)}.rf-row.c2{grid-template-columns:repeat(2,1fr)}.rf-row.c1{grid-template-columns:1fr}
 
 /* fields */
 .rf-f{position:relative}

@@ -68,21 +68,23 @@ for (const inv of await page.evaluate(() => HIS.billing.all().map(b => b.id))) {
     return {
       amount: b.amount, items: !!b.items, subtotal: b.subtotal, vat: b.vat,
       charges: HIS.charges.totalFor(id), total: HIS.ledger.invoiceAmount(b),
-      paid: HIS.ledger.paidOf(b), balance: HIS.ledger.balanceOf(b),
+      paid: HIS.ledger.paidOf(b), covered: HIS.ledger.coveredOf(b), balance: HIS.ledger.balanceOf(b),
     };
   }, inv);
 
   const sub = screen['Subtotal'] || 0;
   const vat = screen['VAT (12%)'] || 0;
   const chg = screen['Charges raised (1)'] || 0;
-  const grand = screen['Grand total'] || 0;
-  const paid = screen['Paid'] || 0;
-  const bal = screen['Balance due'] || 0;
+  const grand = screen['Total charges'] || 0;
+  const paid = Math.abs(screen['Less: payments received'] || 0);
+  const covered = Math.abs(screen['Less: coverage and discounts'] || 0);
+  const bal = screen['Total amount due'] || 0;
 
   if (cent(sub) + cent(vat) !== cent(model.amount)) bad(`${inv}: subtotal ${sub} + VAT ${vat} != invoice amount ${model.amount}`);
   else if (cent(sub) + cent(vat) + cent(chg) !== cent(grand)) bad(`${inv}: ${sub} + ${vat} + ${chg} != grand total ${grand}`);
   else if (cent(grand) !== cent(model.total)) bad(`${inv}: grand total ${grand} != ledger ${model.total}`);
-  else if (cent(paid) + cent(bal) !== cent(grand)) bad(`${inv}: paid ${paid} + balance ${bal} != grand total ${grand}`);
+  else if (cent(paid) !== cent(model.paid) || cent(covered) !== cent(model.covered) || cent(bal) !== cent(model.balance)) bad(`${inv}: displayed deductions/balance disagree with the ledger`);
+  else if (cent(paid) + cent(covered) + cent(bal) !== cent(grand)) bad(`${inv}: paid ${paid} + coverage ${covered} + balance ${bal} != total charges ${grand}`);
   else if (cent(model.charges) !== cent(650)) bad(`${inv}: voided charge counted (charges total ${model.charges})`);
   else ok();
 }

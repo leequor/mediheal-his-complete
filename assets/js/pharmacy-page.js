@@ -12,17 +12,17 @@
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
-    return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return HIS.format.dateTime(iso);
   }
   function patientName(id) {
     var p = HIS.registry && HIS.registry.byId(id);
     return p ? p.name : id;
   }
-  function peso(n) { return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 }); }
+  function peso(n) { return HIS.format.money(n || 0); }
 
   function rxPill(s) {
     var map = { Pending: 'off', Verified: 'in', Partial: 'warn', Dispensed: 'ok', Rejected: 'red' };
-    return "<span class='badge " + (map[s] || 'off') + "'>" + esc(s) + '</span>';
+    return "<span class='badge " + (map[s] || 'off') + "'>" + esc(s === 'Partial' ? 'Partially dispensed' : s) + '</span>';
   }
   function stockPill(b) {
     if (HIS.pharmacy.isExpired(b)) return "<span class='badge red'>Expired</span>";
@@ -38,13 +38,13 @@
 
   function rxList() {
     var needle = q.trim().toLowerCase();
-    return HIS.pharmacy.rx().filter(function (r) {
+    return HIS.info.workQueue(HIS.pharmacy.rx().filter(function (r) {
       if (rxFilter === 'open' && (r.status === 'Dispensed' || r.status === 'Rejected')) return false;
       if (rxFilter === 'done' && r.status !== 'Dispensed') return false;
       if (!needle) return true;
       return (r.id + ' ' + r.patientId + ' ' + patientName(r.patientId) + ' ' + r.drug + ' ' + r.orderedBy)
         .toLowerCase().indexOf(needle) > -1;
-    }).sort(function (a, b) { return new Date(b.orderedAt) - new Date(a.orderedAt); });
+    }), ['Dispensed', 'Rejected'], false);
   }
   function stockList() {
     var needle = q.trim().toLowerCase();
@@ -97,7 +97,7 @@
       "<label class='ad-search'>" + svg('search', 16) + "<input id='phQ' type='search' placeholder='" + (tab === 'rx' ? 'Search prescription or patient' : 'Search medication or batch') + "' aria-label='Search' value='" + esc(q) + "'></label>" +
       (tab === 'rx'
         ? "<select class='ad-sel' id='phFilter' aria-label='Filter prescriptions'>" +
-          "<option value='open'" + (rxFilter === 'open' ? ' selected' : '') + '>Open only</option>' +
+          "<option value='open'" + (rxFilter === 'open' ? ' selected' : '') + '>Needs action</option>' +
           "<option value='all'" + (rxFilter === 'all' ? ' selected' : '') + '>All</option>' +
           "<option value='done'" + (rxFilter === 'done' ? ' selected' : '') + '>Dispensed</option></select>' +
           "<button class='ad-btn' id='phNewRx' type='button'>+ New prescription</button>"
@@ -394,6 +394,14 @@
         "<div class='ac-f'><label for='phRSup'>Supplier</label><input id='phRSup' name='supplier'></div>" +
         "<div class='ac-f'><label for='phRCost'>Unit cost</label><input id='phRCost' name='unitCost' type='number' step='0.01' value='0'></div>" +
         '</div>',
+      after: function (bg) {
+        var drug = bg.querySelector('#phRDrug'), unit = bg.querySelector('#phRUnit'), cost = bg.querySelector('#phRCost');
+        function fillMetadata() {
+          var prior = HIS.pharmacy.batchesFor(drug.value).filter(function (b) { return isFinite(b.price) && b.price > 0; }).slice(-1)[0];
+          if (prior) { unit.value = prior.unit || 'tablet'; cost.value = prior.unitCost || 0; }
+        }
+        drug.onchange = fillMetadata; fillMetadata();
+      },
       onSubmit: function (v, err) {
         var res = HIS.pharmacy.receive(v);
         if (!res.ok) { err.textContent = res.error; return true; }

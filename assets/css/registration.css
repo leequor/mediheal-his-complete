@@ -1,0 +1,43 @@
+/* Registration volume refinement — owner-approved local preview, not measured Figma geometry.
+   Scoped here so the shared information/responsive rules keep their existing consumers. */
+body[data-page=registration] .info-registration #kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:16px;margin:0 0 20px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.reg-summary-item{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0;padding:0 16px;border-right:1px solid var(--line)}
+.reg-summary-item:first-child{padding-left:0}.reg-summary-item:last-child{border:0;padding-right:0}
+.reg-summary-item dt{font:500 13px/1.5 var(--font-inter);color:var(--muted)}
+.reg-summary-item dd{margin:0;color:var(--title);font:700 20px/1.4 var(--font-inter);font-variant-numeric:tabular-nums}
+body[data-page=registration] .reg-directory{padding:20px 0 0!important;border-radius:12px}
+.reg-requests .reg-tools{grid-template-columns:minmax(0,1fr)}
+body[data-page=registration] .reg-requests #dd-dept,body[data-page=registration] .reg-requests #dd-stat{display:none!important}
+.reg-tools{display:grid;grid-template-columns:minmax(240px,1fr) 236px 236px;gap:16px;padding:0 24px 16px;align-items:center}
+body[data-page=registration] .reg-tools .sbox{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:44px!important;margin:0!important;box-sizing:border-box}
+body[data-page=registration] .reg-tools .sbox input{font-size:14px;width:100%}
+body[data-page=registration] .reg-tools .dd{position:relative!important;left:auto!important;top:auto!important;width:100%!important;margin:0!important}
+body[data-page=registration] .reg-directory .tabs{position:static!important;display:flex!important;gap:8px;flex-wrap:wrap;margin:0;padding:0 24px 16px}
+body[data-page=registration] .reg-directory .tabs button{position:static!important;left:auto!important;top:auto!important;flex:0 1 auto;width:auto!important;min-height:40px;height:auto!important;padding:8px 16px;white-space:normal}
+.reg-directory .tab-n[hidden]{display:none!important}
+.reg-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 24px;border-top:1px solid var(--row-line);color:var(--muted);font:400 13px/1.5 var(--font-inter)}
+.reg-pagination p{margin:0}.reg-pagination>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.reg-pagination button{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--primary);font:600 13px/1.5 var(--font-inter)}
+.reg-pagination button:hover:not(:disabled){background:var(--bg)}
+.reg-pagination button:disabled{color:var(--muted);opacity:.6;cursor:default}
+#reg-page{font-variant-numeric:tabular-nums}
+body[data-page=registration] .reg-directory .rule{display:none!important}
+body[data-page=registration] .reg-directory .thead{position:static!important;padding:14px 24px;grid-template-columns:minmax(200px,1.5fr) minmax(105px,.8fr) minmax(130px,1fr) minmax(145px,1fr) minmax(150px,1fr) minmax(125px,.8fr) 44px;font-size:12px;gap:12px;background:var(--bg)}
+body[data-page=registration] .reg-directory .rrow{grid-template-columns:minmax(200px,1.5fr) minmax(105px,.8fr) minmax(130px,1fr) minmax(145px,1fr) minmax(150px,1fr) minmax(125px,.8fr) 44px;gap:12px;padding:16px 24px;height:auto;min-height:86px}
+body[data-page=registration] .reg-directory .rrow>*{min-width:0;overflow-wrap:anywhere}
+body[data-page=registration] .reg-directory.reg-requests .thead,body[data-page=registration] .reg-directory .req-row{grid-template-columns:minmax(210px,1.3fr) 100px minmax(180px,1.3fr) 120px 100px minmax(240px,1fr)}
+body[data-page=registration] .reg-directory .empty{padding:28px 24px}
+@media(max-width:1100px){
+  .reg-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.reg-tools .sbox{grid-column:1/-1}
+  body[data-page=registration] .info-registration #kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 24px}
+  .reg-summary-item{padding:0;border:0}
+}
+@media(max-width:700px){
+  body[data-page=registration] .info-registration #kpis{gap:8px 18px;margin-bottom:18px;padding:12px 0}
+  .reg-summary-item{align-items:flex-start;flex-direction:column;gap:2px}.reg-summary-item dt{font-size:12px}.reg-summary-item dd{font-size:18px}
+  .reg-tools{padding:0 14px 14px;gap:10px}
+  body[data-page=registration] .reg-directory .tabs{padding:0 14px 14px;gap:6px}
+  body[data-page=registration] .reg-directory .tabs button{padding:8px 12px;font-size:13px;flex:1 1 auto}
+  .reg-pagination{padding:12px 14px;gap:8px}.reg-pagination>div{width:100%;justify-content:space-between;gap:6px}.reg-pagination button{padding:8px 12px}
+}
+@media(max-width:360px){.reg-tools{grid-template-columns:minmax(0,1fr)}.reg-tools .sbox{grid-column:auto}}

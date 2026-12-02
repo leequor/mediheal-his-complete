@@ -167,14 +167,36 @@
 
   // ---- focus return -----------------------------------------------------------------------------
   // Several pages rebuild the whole view when a dialog closes, which destroys the button that opened
-  // it; focus then falls to <body> and a keyboard user loses their place. Remember the trigger by
-  // description (the element itself is often gone), and after a dialog disappears put focus back on
-  // the matching control in the freshly rendered page.
+  // it; focus then falls to <body> and a keyboard user loses their place. Keep the trigger itself,
+  // plus its identity, row context and duplicate position for a freshly rendered replacement.
   var lastTrigger = null, hadDialog = false;
   var DIALOG_SEL = '.ac-bg, .bl-modal, .pe-modal, .tp-modal, .at-modal, .cl-bg, .dm-bg, [class$=-modal], [role=dialog]';
 
+  function identity(el) {
+    return [].slice.call(el.attributes).filter(function (a) { return a.name === 'id' || a.name === 'href' || a.name.indexOf('data-') === 0; })
+      .map(function (a) { return { name: a.name, value: a.value }; });
+  }
+  function hasIdentity(el, attrs) {
+    return attrs.every(function (a) { return el.getAttribute(a.name) === a.value; });
+  }
+  function focusMatches(trigger) {
+    return [].slice.call(document.querySelectorAll(trigger.tag)).filter(function (el) {
+      if (!el.offsetWidth || el.disabled ||
+          (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48) !== trigger.text || !hasIdentity(el, trigger.attrs)) return false;
+      if (!trigger.scope) return true;
+      for (var parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        if (parent.tagName === trigger.scope.tag && hasIdentity(parent, trigger.scope.attrs)) return true;
+      }
+      return false;
+    });
+  }
   function describe(el) {
-    return { tag: el.tagName, text: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48), cls: el.className || '' };
+    var parent = el.parentElement;
+    while (parent && parent !== document.body && !identity(parent).length) parent = parent.parentElement;
+    var trigger = { el: el, tag: el.tagName, text: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48), attrs: identity(el),
+      scope: parent && parent !== document.body ? { tag: parent.tagName, attrs: identity(parent) } : null };
+    trigger.index = focusMatches(trigger).indexOf(el);
+    return trigger;
   }
 
   // A hidden template container is not an open dialog: only a painted one blocks focus return.
@@ -201,12 +223,8 @@
     // only when focus was actually lost, and never while another dialog is on screen
     if (document.activeElement && document.activeElement !== document.body) return;
     if (dialogOpen() || !lastTrigger) return;
-    var same = function (el) {
-      return el.offsetWidth && el.tagName === lastTrigger.tag &&
-        (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 48) === lastTrigger.text;
-    };
-    var cands = [].slice.call(document.querySelectorAll(lastTrigger.tag)).filter(same);
-    var hit = cands[0];
+    var hit = lastTrigger.el;
+    if (!hit.isConnected || !hit.offsetWidth || hit.disabled) hit = focusMatches(lastTrigger)[lastTrigger.index];
     if (hit && typeof hit.focus === 'function') hit.focus({ preventScroll: true });
   }
 
@@ -312,7 +330,7 @@ HIS.kit = { esc: esc, currency: currency, GEOM: GEOM, modal: modal, dropdown: dr
       attendance: [['[data-act=approve],[data-act=reopen]', 'verifyAttendance'], ['[data-act=clockin],[data-act=clockout],[data-act=lapprove],[data-act=ldecline],[data-act=reviewleave],[data-act=reviewunpaid],[data-act=newreq]', 'attendance']],
       payroll: [['[data-modal=gen],[data-modal=proc],[data-corr]:not([data-corr=detail]):not([data-corr=pdf])', 'payroll'], ['[data-ts=approve],[data-ts=reopen]', 'verifyAttendance']],
       treatment: [['[data-modal=rx],[data-modal=order],[data-modal=proc],[data-modal=status],[data-modal=summary]', 'prescribe'], ['[data-modal=pharmacy]', 'pharmacyWork'], ['[data-modal=bed]', 'admission']],
-      billing: [['[data-modal=pay],[data-modal=cov]', 'money']],
+      billing: [['[data-modal=pay]', 'payment'], ['[data-modal=cov]', 'coverage']],
       charges: [['[data-act]', 'money']],
       pharmacy: [['#phNewRx', 'prescribe'], ['#phReceive,[data-batch],[data-act]:not([data-act=view])', 'pharmacyWork']],
       laboratory: [['#lbNew', 'labOrder'], ['[data-act]:not([data-act=view])', 'labWork']],
@@ -330,9 +348,29 @@ HIS.kit = { esc: esc, currency: currency, GEOM: GEOM, modal: modal, dropdown: dr
   }, true);
   var repairPending = false;
   new MutationObserver(function () { if (repairPending) return; repairPending = true; requestAnimationFrame(function () { repairPending = false; repairDialogs(); }); }).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener('his:storage-error', function (e) {
+  function storageFeedback(e) {
     var alert = document.getElementById('storage-error');
     if (!alert) { alert = document.createElement('div'); alert.id = 'storage-error'; alert.setAttribute('role', 'alert'); alert.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;padding:16px;background:#ffd6d3;color:#9b1c14;z-index:10000'; document.body.appendChild(alert); }
     alert.textContent = e.detail;
-  });
+  }
+  document.addEventListener('his:storage-error', storageFeedback);
+  document.addEventListener('his:refresh-error', storageFeedback);
+  // Serialize actual save/submit commands across tabs. Replaying the original control keeps the
+  // existing validation, permissions, transactions and form behavior in their owning modules.
+  var replayingSave = false;
+  function coordinateSave(e) {
+    if (replayingSave || e.defaultPrevented) return;
+    var form = e.type === 'submit' ? e.target : null;
+    var control = form ? e.submitter : e.target.closest('button[data-ok],button[data-off],button[data-act],button[data-n],button[data-accept],#pmok,#blok,.nf-m,.modal .actions button:last-child');
+    if (!form && !control) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    HIS.store.exclusive(function () {
+      if (form ? !form.isConnected : !control.isConnected || control.disabled) return;
+      replayingSave = true;
+      try { if (form) form.requestSubmit(control && control.isConnected ? control : undefined); else control.click(); }
+      finally { replayingSave = false; }
+    }).catch(function (error) { storageFeedback({ detail: error.mayBeSaved ? 'Your change may already be saved, but this screen could not confirm coordination. Review the record before retrying.' : 'This change could not be completed. Your form is still open; please retry.' }); });
+  }
+  document.addEventListener('click', coordinateSave, true);
+  document.addEventListener('submit', coordinateSave, true);
 })();

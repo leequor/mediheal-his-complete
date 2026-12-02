@@ -14,13 +14,13 @@
     const v = x => (x == null || String(x).trim() === '') ? D : String(x).trim();
     const em = d.emergency || {};
     const ename = [em.first, em.last].filter(Boolean).join(' ');
-    const addr = [d.street, d.city, d.province, d.zip].filter(x => x && String(x).trim()).join(', ');
+    const addr = [d.street, d.barangay, d.city, d.province, d.zip].filter(x => x && String(x).trim()).join(', ');
     const ap = d.appointment || {};
     const apptTxt = [ap.type, ap.date, ap.time].filter(Boolean).join(' \u00b7 ');
     return {
       name: p.name, ini: ini(p.name), meta: p.id + ' \u00b7 ' + (p.age ? p.age + ' yrs' : D) + ' \u00b7 ' + p.type,
       tags: [[p.type, p.type === 'Inpatient' ? 'o' : 'g2'], [p.status, 'g']],
-      personal: [['Full Name', p.name], ['Date of Birth', v(d.dob)], ['Gender', v(d.gender)], ['Civil Status', v(d.civil)], ['Blood Type', v(d.blood)]],
+      personal: [['Full Name', p.name], ['Date of Birth', v(d.dob)], ['Sex', v(d.gender)], ['Civil Status', v(d.civil)], ['Blood Type', v(d.blood)]],
       contact: [['Phone', v(d.phone)], ['Email', v(d.email)], ['Address', v(addr)]],
       emergency: [['Name', v(ename)], ['Relationship', v(em.relationship)], ['Contact Number', v(em.phone)]],
       health: [['Existing Conditions', v(d.conditions)], ['Reason for Registration', v(d.reason)], ['Additional Notes', v(d.notes)]],
@@ -51,7 +51,7 @@
   }
   if (!P) {
     const r = focusReqId && window.HIS.requests ? HIS.requests.byId(focusReqId) : null;
-    const when = r ? new Date(r.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    const when = r ? HIS.format.date(r.at) : '';
     stage.innerHTML =
       "<a class='pf-back' href='registration.html'>\u2190 Back to Registry</a>" +
       "<section class='pf-card' style='left:118.344px;top:150px;width:1202.4px;height:230px;padding:30px 32px'>" +
@@ -80,6 +80,12 @@
     if (c2) c2.onclick = () => closeIt('dismissed');
     return;
   }
+  // Philippine forms ask for Sex, and staff read birthdays as written dates (Feb 11, 1972), not ISO.
+  if (P.personal) P = Object.assign({}, P, { personal: P.personal.map(r => {
+    if (r[0] === 'Gender') return ['Sex', r[1]];
+    if (r[0] === 'Date of Birth' && /^\d{4}-\d{2}-\d{2}$/.test(r[1])) return [r[0], HIS.fmtShort(new Date(r[1] + 'T00:00:00+08:00'))];
+    return r;
+  }) });
   document.title = P.name + ' \u00b7 Patient profile \u00b7 MediHeal';
   const hasTh = !!(P.treatment && P.treatment.length);
   if (hasTh) stage.classList.add('has-th');
@@ -120,7 +126,7 @@
     const btns = tb.map(b => "<button class='pf-btn' data-act='" + b[3] + "' style='top:14px;left:" + b[1] + 'px;width:' + b[2] + "px'>" + b[0] + '</button>').join('');
     h += card('pf-th', 118.345, 971.586, 1202.4, 300, '\u{1F4CB}', 'Treatment History', rows(P.treatment) + btns);
   }
-  stage.innerHTML = h;
+  stage.innerHTML = HIS.info.patientProfile(h);
 
   // ---- correction requests from the patient portal --------------------------------------------
   // A card at the top of the page, and the page moves down to make room. The first version was a
@@ -132,7 +138,7 @@
     const shown = focusReqId ? open.filter(r => r.id === focusReqId) : open;
     if (!shown.length) return;
     const r = shown[0];
-    const when = new Date(r.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+    const when = HIS.format.date(r.at);
     stage.classList.add('has-req');
     const el = document.createElement('section');
     el.className = 'pf-req';
@@ -148,7 +154,8 @@
       "<button class='pf-req-b ok' data-req='resolve'>Mark resolved</button>" +
       "<button class='pf-req-b' data-req='dismiss'>Dismiss</button>" +
       "</div>";
-    stage.appendChild(el);
+    const profileHead = stage.querySelector('.info-patient-profile > .pf-head');
+    if (profileHead) profileHead.before(el); else stage.appendChild(el);
     el.addEventListener('click', ev => {
       const b = ev.target.closest('[data-req]');
       if (!b) return;

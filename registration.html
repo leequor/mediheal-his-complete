@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang='en'><head>
+<html lang='en-PH'><head>
 <meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Registration · MediHeal</title>
 <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@300;400;500;600;700&family=Outfit:wght@700&display=swap' rel='stylesheet'>
@@ -36,42 +36,53 @@
 .fp-card small{position:absolute;left:20px;top:50px;font:400 12px Inter,sans-serif;color:#6f8890;white-space:nowrap}
 .fp-c{left:588px;top:522px;width:100px;height:40px;border:0;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1px #c8dcea;color:#1b4e6b;font:600 13px/15.73px Inter,sans-serif;cursor:pointer}
 </style>
-<link rel='stylesheet' href='assets/css/responsive.css'></head><body data-page='registration'>
+<link rel='stylesheet' href='assets/css/responsive.css'><link rel='stylesheet' href='assets/css/refinement.css'><link rel='stylesheet' href='assets/css/information.css'><link rel='stylesheet' href='assets/css/registration.css'></head><body data-page='registration'>
 <!-- Figma: Registration 23:2285 (frame origin 3200,34000). New Registration opens registration-form.html (Inpatient form 420:1147); the Inpatient/Outpatient type cards link the two forms (outpatient-form.html, 420:1434). The row arrow opens profile.html?id=<patient id> (Figma profile frames 459:680, 488:1955, 488:2105, 488:2255, 488:2405; session 6). -->
 <div class='stage'>
-  <div id='kpis'></div>
+  <dl id='kpis' aria-label='Registry summary'></dl>
   <h1 class='page-h'>Patient Registration</h1>
   <p class='page-sub'>Every inpatient and outpatient registration, by department</p>
   <button class='btn-primary' id='new' style='left:489px;top:336px;width:165px'>+ New Registration</button>
-  <section class='card-lg' style='left:50px;top:410px;width:1350px;min-height:638px;padding-top:136px;padding-bottom:24px;border-radius:10px'>
-    <div class='tabs' id='tabs'></div>
+  <section class='card-lg reg-directory' aria-label='Patient directory' style='left:50px;top:410px;width:1350px;min-height:638px;padding-top:136px;padding-bottom:24px;border-radius:10px'>
+    <div class='reg-tools'>
     <div class='sbox'>
       <span id='sicon'></span><input id='q' type='search' placeholder='Search records...' aria-label='Search records'>
     </div>
     <div id='dd-dept' style='left:783px;top:26px;width:236px;height:45px'></div>
     <div id='dd-stat' style='left:1071px;top:26px;width:236px;height:45px'></div>
+    </div>
+    <div class='tabs' id='tabs' aria-label='Patient type and requests'></div>
+    <nav class='reg-pagination' aria-label='Directory pages'>
+      <p id='reg-results' role='status' aria-live='polite' aria-atomic='true'></p>
+      <div><button type='button' id='reg-prev' aria-label='Previous page' aria-controls='rows'>Previous</button><span id='reg-page'></span><button type='button' id='reg-next' aria-label='Next page' aria-controls='rows'>Next</button></div>
+    </nav>
     <div class='rule'></div>
     <div class='thead' id='thead'><span>PATIENT</span><span>TYPE</span><span>DEPARTMENT</span><span>DOCTOR</span><span>REGISTERED</span><span>STATUS</span><span>ACTION</span></div>
     <div id='rows'></div>
   </section>
 </div>
-<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/ui.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/requests.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
+<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/information.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/ui.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/requests.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
 <script>
 const $ = id => document.getElementById(id);
-const state = { tab: 'All', q: '', dept: 'All Departments', stat: 'All Statuses' };
+const state = { tab: 'All', q: '', dept: 'All Departments', stat: 'All Statuses', page: 1 };
+const PAGE_SIZE = 25;
 $('sicon').innerHTML = svg('search', 16);
 // Requests tab (2026-11-22): the destination for "Request a correction" in the patient portal.
 // Before this, the portal wrote a request that no screen read.
 function renderTabs() {
   const open = HIS.requests.open().length;
   const tabs = [['All', 0], ['Inpatient', 105], ['Outpatient', 210]];
-  $('tabs').innerHTML = tabs.map(t => "<button data-t='" + t[0] + "' style='left:" + (50 + t[1]) + "px'>" + t[0] + '</button>').join('') +
+  if (!$('tabs').children.length) $('tabs').innerHTML = tabs.map(t => "<button data-t='" + t[0] + "' style='left:" + (50 + t[1]) + "px'>" + t[0] + '</button>').join('') +
     "<button data-t='Requests' class='tab-req' style='left:365px'>Requests" + (open ? "<b class='tab-n'>" + open + '</b>' : '') + '</button>';
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === state.tab));
+  const requestTab = $('tabs').querySelector('[data-t=Requests]');
+  let count = requestTab.querySelector('.tab-n');
+  if (!count) { count = document.createElement('b'); count.className = 'tab-n'; requestTab.appendChild(count); }
+  count.textContent = open; count.hidden = !open;
+  document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === state.tab); b.setAttribute('aria-pressed', b.dataset.t === state.tab); });
 }
 renderTabs();
-makeDropdown($('dd-dept'), { options: ['All Departments', ...HIS.departments.map(d => d.name)], onChange: v => { state.dept = v; render(); } });
-makeDropdown($('dd-stat'), { options: ['All Statuses', ...HIS.patientStatuses], onChange: v => { state.stat = v; render(); } });
+makeDropdown($('dd-dept'), { options: ['All Departments', ...HIS.departments.map(d => d.name)], onChange: v => { state.dept = v; state.page = 1; render(); } });
+makeDropdown($('dd-stat'), { options: ['All Statuses', ...HIS.patientStatuses], onChange: v => { state.stat = v; state.page = 1; render(); } });
 
 function renderKpis() {
   const p = HIS.patients;
@@ -81,7 +92,20 @@ function renderKpis() {
     ['Outpatients', p.filter(x => x.type === 'Outpatient').length, 'Clinic visits without admission', 'walk'],
     ['Needs Attention', p.filter(x => x.attention).length, 'Critical cases and patients waiting', 'clock']
   ];
-  $('kpis').innerHTML = k.map((c, i) => "<div class='rstat' style='left:" + (77 + 337.7 * i).toFixed(1) + "px'><div class='lb'>" + c[0] + "</div><div class='ic'>" + svg(c[3], 18) + "</div><div class='vl'>" + c[1] + "</div><div class='ft'>" + c[2] + '</div></div>').join('');
+  $('kpis').innerHTML = k.map(c => "<div class='reg-summary-item'><dt title='" + c[2] + "'>" + c[0] + '</dt><dd>' + c[1].toLocaleString('en-PH') + '</dd></div>').join('');
+}
+
+// Page only the filtered presentation; never sort or slice the owning registry in place.
+function pageRows(rows, noun) {
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  state.page = Math.max(1, Math.min(state.page, pages));
+  const start = (state.page - 1) * PAGE_SIZE;
+  const number = n => n.toLocaleString('en-PH');
+  $('reg-results').textContent = (rows.length ? number(start + 1) + '–' + number(Math.min(start + PAGE_SIZE, rows.length)) + ' of ' : '') + number(rows.length) + ' ' + (rows.length === 1 ? noun : noun + 's');
+  $('reg-page').textContent = 'Page ' + number(state.page) + ' of ' + number(pages);
+  $('reg-prev').disabled = state.page === 1;
+  $('reg-next').disabled = state.page === pages;
+  return rows.slice(start, start + PAGE_SIZE);
 }
 
 // ---- patient requests (from the portal) ------------------------------------------------------
@@ -90,9 +114,10 @@ function reqRows() {
   const rows = HIS.requests.all()
     .filter(r => !q || (r.patientName + ' ' + r.patientId + ' ' + r.text + ' ' + r.field).toLowerCase().includes(q))
     .sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || (a.at < b.at ? 1 : -1));
+  const shown = pageRows(rows, 'request');
   if (!rows.length) return "<div class='empty'>No patient requests" + (q ? ' match this search' : ' yet') + '. Requests sent from the patient portal appear here.</div>';
-  return rows.map(r => {
-    const when = new Date(r.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+  return shown.map(r => {
+    const when = HIS.format.date(r.at);
     const badge = r.status === 'resolved' ? "<span class='badge ok'>Resolved</span>"
       : r.status === 'dismissed' ? "<span class='badge off'>No change</span>"
         : "<span class='badge in'>Open</span>";
@@ -112,10 +137,19 @@ function reqRows() {
   }).join('');
 }
 
+// Priority lane: Philippine law (RA 9994, RA 10754) gives senior citizens (60+) and persons with
+// disability priority service. Shown as text, not colour alone, so the front desk sees it at a glance.
+function priorityTag(p) {
+  const kind = HIS.priority(p);
+  return kind ? " <span class='prio'>" + kind + ' \u00b7 priority</span>' : '';
+}
+
 function render() {
   renderTabs();
   const isReq = state.tab === 'Requests';
-  $('thead').style.display = isReq ? 'none' : '';
+  document.querySelector('.reg-directory').classList.toggle('reg-requests', isReq);
+  const headings = isReq ? ['Patient', 'Field', 'Details', 'Sent', 'Status', 'Action'] : ['Patient', 'Type', 'Department', 'Doctor', 'Registered', 'Status', 'Action'];
+  $('thead').innerHTML = headings.map(label => '<span>' + label + '</span>').join('');
   $('dd-dept').style.display = isReq ? 'none' : '';
   $('dd-stat').style.display = isReq ? 'none' : '';
   $('q').placeholder = isReq ? 'Search requests...' : 'Search records...';
@@ -127,16 +161,24 @@ function render() {
     (state.dept === 'All Departments' || p.dept === state.dept) &&
     (state.stat === 'All Statuses' || p.status === state.stat) &&
     (!q || (p.name + ' ' + p.id + ' ' + HIS.kit.esc(p.doctor || 'Not assigned') + ' ' + p.dept).toLowerCase().includes(q)));
-  $('rows').innerHTML = list.length ? list.map(p =>
-    "<div class='rrow'><div class='pt'><span class='ini'>" + HIS.kit.esc(initialsOf(p.name)) + '</span><div><b>' + HIS.kit.esc(p.name) + '</b><small>' + p.id + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs') + '</small></div></div>' +
+  const shown = pageRows(list, 'patient');
+  $('rows').innerHTML = list.length ? shown.map(p =>
+    "<div class='rrow'><div class='pt'><span class='ini'>" + HIS.kit.esc(initialsOf(p.name)) + '</span><div><b>' + HIS.kit.esc(p.name) + '</b><small>' + p.id + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs') + priorityTag(p) + '</small></div></div>' +
     "<div><span class='badge " + HIS.statusClass[p.type] + "'>" + p.type + '</span></div>' +
     "<div class='tx'>" + HIS.kit.esc(p.dept) + '</div><div class=\'dc\'>' + HIS.kit.esc(p.doctor || 'Not assigned') + '</div><div class=\'tx\'>' + HIS.kit.esc(p.registered) + '</div>' +
     "<div><span class='badge " + HIS.statusClass[p.status] + "'>" + HIS.kit.esc(p.status) + '</span></div>' +
     "<div><button class='go-btn' data-id='" + p.id + "' aria-label='Open profile for " + HIS.kit.esc(p.name) + "' title='Open patient profile'>" + svg('arrow', 16) + '</button></div></div>').join('')
     : "<div class='empty'>No patients match these filters.</div>";
 }
-$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { state.tab = b.dataset.t; state.q = ''; $('q').value = ''; render(); } };
-$('q').oninput = e => { state.q = e.target.value; render(); };
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { state.tab = b.dataset.t; state.page = 1; state.q = ''; $('q').value = ''; render(); } };
+$('q').oninput = e => { state.q = e.target.value; state.page = 1; render(); };
+function changePage(delta) {
+  state.page += delta; render();
+  // Keep the current range and the first result in view, including keyboard activation.
+  document.querySelector('.reg-pagination').scrollIntoView({ block: 'nearest' });
+}
+$('reg-prev').onclick = () => changePage(-1);
+$('reg-next').onclick = () => changePage(1);
 // Row arrow -> patient profile (session 6; profile.html reads ?id= and uses HIS.profiles)
 $('rows').onclick = e => {
   const go = e.target.closest('.go-btn[data-id]');
@@ -213,7 +255,12 @@ function findPatient() {
   const q = layer.querySelector('#fpq'), res = layer.querySelector('#fp-res'), cnt = layer.querySelector('#fpc');
   function draw() {
     const t = q.value.trim().toLowerCase();
-    const list = HIS.patients.filter(p => !t || (p.name + ' ' + p.id + ' ' + (p.phone || '')).toLowerCase().includes(t));
+    const digits = t.replace(/\D/g, '');
+    const list = HIS.patients.filter(p => {
+      const fields = [p.name, p.id, p.mobile, p.phone, (p.details || {}).phone, (p.philhealth || {}).no];
+      return !t || fields.join(' ').toLowerCase().includes(t) ||
+        (!!digits && /^[+\d\s()-]+$/.test(t) && fields.slice(2).some(v => String(v || '').replace(/\D/g, '').includes(digits)));
+    });
     cnt.textContent = list.length + (list.length === 1 ? ' match' : ' matches');
     if (!t) { res.innerHTML = "<div class='fp-empty'>Start typing to check the registry.</div>"; return; }
     if (!list.length) { res.innerHTML = "<div class='fp-empty'>No patient matches that search.</div>"; return; }

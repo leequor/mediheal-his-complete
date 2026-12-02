@@ -130,9 +130,16 @@
   //   2. otherwise the reference interval ('70 - 99', '< 0.04')
   // Text-only tests (imaging, ECG) are never auto-flagged: "Normal" there is a reading, not a
   // number, so a human sets it. Nothing here infers a condition from a value.
+  function numericValue(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return null;
+    var number = Number(text);
+    return isFinite(number) ? number : null;
+  }
+  function requiresNumber(testName) { return !!(CATALOG[testName] && CATALOG[testName].unit); }
   function flagFor(value, reference, testName) {
-    var v = parseFloat(String(value).replace(/[^0-9.\-]/g, ''));
-    if (!isFinite(v)) return 'Normal';
+    var v = numericValue(value);
+    if (v === null) return requiresNumber(testName) ? 'Invalid' : 'Normal';
     var cat = (testName && CATALOG[testName]) || {};
     var crit = String(cat.critical || '');
     if (crit) {
@@ -259,6 +266,7 @@
     }
     var value = String(data.value == null ? '' : data.value).trim();
     if (!value) return { ok: false, error: 'Enter a result value or reading.' };
+    if (requiresNumber(o.test) && numericValue(value) === null) return { ok: false, error: 'Enter a finite numeric result for this test; put commentary in the notes field.' };
     var cat = CATALOG[o.test] || {};
     o.result = {
       value: value,
@@ -333,6 +341,7 @@
     if (!String(reason || '').trim()) return { ok: false, error: 'A result correction needs a reason.' };
     var value = String(data.value == null ? '' : data.value).trim();
     if (!value) return { ok: false, error: 'Enter the corrected result value.' };
+    if (requiresNumber(o.test) && numericValue(value) === null) return { ok: false, error: 'Enter a finite numeric result for this test; put commentary in the notes field.' };
     var cat = CATALOG[o.test] || {};
     o.corrections = (o.corrections || []).concat([{
       at: new Date().toISOString(), by: actor(), reason: String(reason).trim(),
@@ -346,6 +355,10 @@
       notes: String(data.notes || '').trim(),
       corrected: true
     };
+    // Acknowledgement is for the previously released value, never a new correction.
+    o.criticalAck = false;
+    delete o.criticalAckBy;
+    delete o.criticalAckAt;
     o.correctedBy = actor();
     o.correctedAt = new Date().toISOString();
     save(rows);

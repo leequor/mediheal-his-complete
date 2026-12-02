@@ -1,73 +1,66 @@
 <!doctype html>
-<html lang='en'><head>
+<html lang='en-PH'><head>
 <meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
 <title>Add Appointment · MediHeal</title>
 <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend:wght@300;400;500;600;700&family=Outfit:wght@700&display=swap' rel='stylesheet'>
 <link rel='stylesheet' href='assets/css/tokens.css'><link rel='stylesheet' href='assets/css/base.css'><link rel='stylesheet' href='assets/css/components.css'><link rel='stylesheet' href='assets/css/forms.css'>
-<link rel='stylesheet' href='assets/css/responsive.css'></head><body data-page='appointments'>
-<!-- Figma: Appointment Form 248:821 (frame origin 6400,34000). All positions = Figma absolute minus origin. Confirm -> appointment-confirmed.html (Figma 276:534), Cancel -> appointments.html (Figma 276:531).
-     Figma hides the sub-labels of Middle Initial / Phone / Email / vitals behind their fields, so they are not drawn. -->
-<div class='stage'>
-  <div class='f-card'></div>
-  <h1 class='f-title'>Add Appointment</h1>
-  <div class='f-line' style='top:283px'></div>
-
-  <h2 class='f-h' style='left:177.5px;top:332.5px'>Personal Information</h2>
-
-  <span class='f-l' style='left:177.83px;top:380px'>Patient Name</span>
-  <span class='f-i' style='left:177.83px;top:436px'>First Name</span>
-  <input class='f-in' id='fn' style='left:177.83px;top:402px;width:127px;height:25px' placeholder='Enter First Name' aria-label='First name' autocomplete='given-name'>
-  <span class='f-i' style='left:316.83px;top:434px'>Middle Initial</span>
-  <input class='f-in' id='mi' style='left:316.83px;top:400px;width:129px;height:25px' placeholder='(Optional)' aria-label='Middle initial' maxlength='3'>
-  <span class='f-i' style='left:177.83px;top:491px'>Last Name</span>
-  <input class='f-in' id='ln' style='left:177.83px;top:457px;width:268px;height:25px' placeholder='Enter Last Name' aria-label='Last name' autocomplete='family-name'>
-
-  <span class='f-l' style='left:501px;top:381px'>Phone Number</span>
-  <input class='f-in' id='ph' type='tel' style='left:501px;top:400px;width:200px;height:25px' placeholder='Enter Phone Number' aria-label='Phone number' autocomplete='tel'>
-  <span class='f-l' style='left:501px;top:442px'>Email</span>
-  <input class='f-in' id='em' type='email' style='left:501px;top:461px;width:200px;height:25px' placeholder='Enter Email' aria-label='Email' autocomplete='email'>
-
-  <span class='f-l' style='left:729px;top:380px'>Address</span>
-  <span class='f-i' style='left:729px;top:438px'>Street Address</span>
-  <input class='f-in' id='ad' style='left:729px;top:402px;width:326px;height:27px' placeholder='Enter Address' aria-label='Address' autocomplete='street-address'>
-
-  <span class='f-l' style='left:177.83px;top:525px'>Date of Birth</span>
-  <div id='s-month' style='left:177.83px;top:547px;width:127px;height:36px;--tt:10.5px;--ct:6px'></div>
-  <div id='s-day' style='left:316.83px;top:543px;width:114px;height:43px'></div>
-  <div id='s-year' style='left:445.83px;top:543px;width:105px;height:44px'></div>
-
-  <span class='f-l' style='left:598px;top:531px'>Blood Pressure</span>
-  <input class='f-in' id='bp' style='left:598px;top:550px;width:94.5px;height:35px' placeholder='Enter Input' aria-label='Blood pressure'>
-  <span class='f-l' style='left:701px;top:531px'>Temperature</span>
-  <input class='f-in' id='tp' style='left:701px;top:550px;width:94.5px;height:35px' placeholder='Enter Input' aria-label='Temperature'>
-  <span class='f-l' style='left:804px;top:531px'>Weight</span>
-  <input class='f-in' id='wt' style='left:804px;top:550px;width:94.5px;height:35px' placeholder='Enter Input' aria-label='Weight'>
-  <span class='f-l' style='left:907px;top:531px'>Height</span>
-  <input class='f-in' id='ht' style='left:907px;top:550px;width:94.5px;height:35px' placeholder='Enter Input' aria-label='Height'>
-
-  <span class='f-l' style='left:177.83px;top:605px'>Sex</span>
-  <div id='s-sex' style='left:177.83px;top:622px;width:153.5px;height:40px'></div>
-  <span class='f-l' style='left:362.83px;top:605px'>Civil Status</span>
-  <div id='s-civil' style='left:356.83px;top:621px;width:129px;height:41px'></div>
-  <span class='f-l' style='left:540px;top:605px'>Notes/Main Complaint</span>
-  <textarea class='f-in' id='nt' style='left:540px;top:627px;width:518.8px;height:39px' placeholder='Enter Input' aria-label='Notes or main complaint'></textarea>
-
-  <div class='f-line' style='top:711px'></div>
-  <h2 class='f-h' style='left:177px;top:733px'>Appointment Details</h2>
-  <span class='f-l' style='left:178px;top:771px'>Doctor Assigned</span>
-  <span class='f-l' style='left:378px;top:771px'>Appointment Type</span>
-  <span class='f-l' style='left:632px;top:771px'>Date</span>
-  <span class='f-l' style='left:787px;top:771px'>Time Slot</span>
-  <div id='s-doc' style='left:177px;top:792px;width:165px;height:39px'></div>
-  <div id='s-kind' style='left:373px;top:787px;width:236px;height:44px'></div>
-  <input class='f-in' id='dt' style='left:632px;top:791px;width:127px;height:39px' placeholder='MM/DD/YYYY' aria-label='Appointment date' inputmode='numeric'>
-  <input class='f-in' id='tm' style='left:787px;top:791px;width:127px;height:39px' placeholder='e.g. 10:30 AM' aria-label='Time slot'>
-
-  <button class='f-btn cancel' id='cancel'>Cancel</button>
-  <button class='f-btn confirm' id='confirm'>Confirm</button>
-  <div class='sr-only' id='msg' role='alert'></div>
+<link rel='stylesheet' href='assets/css/responsive.css'><link rel='stylesheet' href='assets/css/refinement.css'><link rel='stylesheet' href='assets/css/information.css'><link rel='stylesheet' href='assets/css/appointment-refinement.css'></head><body data-page='appointments'>
+<!-- Appointment layout normalized to the existing Mediheal form system at the owner's request. -->
+<div class='stage af-stage'>
+  <main class='af-content'>
+    <a class='af-back' href='appointments.html'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='m14 6-6 6 6 6M8 12h12'/></svg>Back to appointments</a>
+    <header class='af-heading'>
+      <h1>Add appointment</h1>
+      <p>Enter the patient details and choose a doctor, date and time.</p>
+    </header>
+    <form class='af-layout' id='af-booking' novalidate>
+      <div class='af-patient'>
+        <section class='af-section' aria-labelledby='af-personal-title'>
+          <div class='af-section-heading'><h2 id='af-personal-title'>Personal information</h2><p>Fields marked <span class='af-required'>*</span> are required.</p></div>
+          <div class='af-fields af-name'>
+            <div class='af-field'><label for='ln'>Last name <span class='af-required'>*</span></label><input class='f-in' id='ln' placeholder='e.g. Dela Cruz' autocomplete='family-name' required></div>
+            <div class='af-field'><label for='fn'>First name <span class='af-required'>*</span></label><input class='f-in' id='fn' placeholder='e.g. Juan' autocomplete='given-name' required></div>
+            <div class='af-field'><label for='mi'>Middle initial</label><input class='f-in' id='mi' placeholder='Optional' maxlength='3' autocomplete='additional-name'></div>
+          </div>
+          <div class='af-fields af-two'>
+            <div class='af-field'><label for='ph'>Phone number</label><input class='f-in' id='ph' type='tel' placeholder='0917 123 4567 or +63 917 123 4567' autocomplete='tel' aria-describedby='af-phone-hint'><small id='af-phone-hint'>Use a Philippine mobile or landline number.</small></div>
+            <div class='af-field'><label for='em'>Email</label><input class='f-in' id='em' type='email' placeholder='name@example.com' autocomplete='email' aria-describedby='af-email-error'><p class='af-message' id='af-email-error'></p></div>
+            <div class='af-field af-full'><label for='ad'>Street address</label><input class='f-in' id='ad' placeholder='House no., street, barangay, city / municipality' autocomplete='street-address'></div>
+          </div>
+          <div class='af-field af-birth'><span class='af-label' id='af-birth-label'>Date of birth</span><div class='af-fields af-three' role='group' aria-labelledby='af-birth-label'><div id='s-month' aria-label='Birth month'></div><div id='s-day' aria-label='Birth day'></div><div id='s-year' aria-label='Birth year'></div></div><p class='af-message' id='af-birth-error'></p></div>
+          <div class='af-fields af-two af-demographics'>
+            <div class='af-field'><span class='af-label' id='af-sex-label'>Sex</span><div id='s-sex' aria-labelledby='af-sex-label'></div></div>
+            <div class='af-field'><span class='af-label' id='af-civil-label'>Civil status</span><div id='s-civil' aria-labelledby='af-civil-label'></div></div>
+          </div>
+        </section>
+        <section class='af-section' aria-labelledby='af-clinical-title'>
+          <div class='af-section-heading'><h2 id='af-clinical-title'>Clinical notes</h2><p>Optional observations for the visit.</p></div>
+          <div class='af-fields af-four'>
+            <div class='af-field'><label for='bp'>Blood pressure</label><input class='f-in' id='bp' placeholder='120/80' inputmode='text'></div>
+            <div class='af-field'><label for='tp'>Temperature (°C)</label><input class='f-in' id='tp' placeholder='36.8' inputmode='decimal'></div>
+            <div class='af-field'><label for='wt'>Weight (kg)</label><input class='f-in' id='wt' placeholder='70' inputmode='decimal'></div>
+            <div class='af-field'><label for='ht'>Height (cm)</label><input class='f-in' id='ht' placeholder='170' inputmode='decimal'></div>
+          </div>
+          <div class='af-field af-notes'><label for='nt'>Notes / main complaint</label><textarea class='f-in' id='nt' placeholder='Reason for the visit or additional notes' rows='3'></textarea></div>
+        </section>
+      </div>
+      <section class='af-section af-appointment' aria-labelledby='af-appointment-title'>
+        <div class='af-section-heading'><h2 id='af-appointment-title'>Appointment details</h2><p>Choose the schedule for this visit.</p></div>
+        <div class='af-fields af-booking-fields'>
+          <div class='af-field af-full'><span class='af-label' id='af-doctor-label'>Doctor assigned <span class='af-required'>*</span></span><div id='s-doc' aria-labelledby='af-doctor-label'></div></div>
+          <div class='af-field af-full'><span class='af-label' id='af-kind-label'>Appointment type <span class='af-required'>*</span></span><div id='s-kind' aria-labelledby='af-kind-label'></div></div>
+          <div class='af-fields af-schedule-grid af-full' role='group' aria-label='Appointment date and time'>
+            <div class='af-field'><label for='dt'>Date <span class='af-required'>*</span></label><input class='f-in' id='dt' placeholder='MM/DD/YYYY' inputmode='numeric' aria-describedby='af-date-hint af-date-error' required><small id='af-date-hint'>Month / day / year, e.g. 08/31/2026</small><p class='af-message' id='af-date-error'></p></div>
+            <div class='af-field'><label for='tm'>Time slot <span class='af-required'>*</span></label><input class='f-in' id='tm' placeholder='10:30 AM' aria-describedby='af-time-hint' required><small id='af-time-hint'>Philippine time (UTC+8), e.g. 10:30 AM</small></div>
+          </div>
+        </div>
+        <p class='af-message' id='msg' role='alert'></p>
+        <div class='af-actions'><button class='f-btn cancel' type='button' id='cancel'>Cancel</button><button class='f-btn confirm' type='submit' id='confirm'>Confirm</button></div>
+      </section>
+    </form>
+  </main>
 </div>
-<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/forms.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
+<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/information.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/forms.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
 <script>
 const $ = id => document.getElementById(id);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -77,11 +70,12 @@ const S = {
   month: fSelect($('s-month'), { options: MONTHS, placeholder: 'Month' }),
   day: fSelect($('s-day'), { options: Array.from({ length: 31 }, (_, i) => String(i + 1)), placeholder: 'Date' }),
   year: fSelect($('s-year'), { options: Array.from({ length: 111 }, (_, i) => String(thisYear - i)), placeholder: 'Year' }),
-  sex: fSelect($('s-sex'), { options: ['Female', 'Male'], placeholder: 'Gender' }),
+  sex: fSelect($('s-sex'), { options: ['Female', 'Male'], placeholder: 'Sex' }),
   civil: fSelect($('s-civil'), { options: ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'], placeholder: 'Please Select' }),
   doc: fSelect($('s-doc'), { options: HIS.doctors, placeholder: 'Doctors' }),
   kind: fSelect($('s-kind'), { options: HIS.apptKinds, placeholder: 'Appointment type' })
 };
+[S.month, S.day, S.year].forEach(s => s.el.querySelector('.b').setAttribute('aria-describedby', 'af-birth-error'));
 
 function parseDate(s) {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s.trim());
@@ -101,18 +95,36 @@ function parseTime(s) {
   return { h, mi };
 }
 const p2 = n => String(n).padStart(2, '0');
+const recDateTime = (date, time) => date.getFullYear() + '-' + p2(date.getMonth() + 1) + '-' + p2(date.getDate()) + 'T' + p2(time.h) + ':' + p2(time.mi) + ':00+08:00';
 
 $('cancel').onclick = () => { location.href = 'appointments.html'; };
-$('confirm').onclick = () => {
+$('af-booking').onsubmit = event => {
+  event.preventDefault();
+  $('msg').textContent = '';
   const bad = [];
-  const need = (ok, node) => { node.classList ? node.classList.toggle('err', !ok) : node.setError(!ok); if (!ok) bad.push(node); };
+  const need = (ok, node) => {
+    if (node.classList) { node.classList.toggle('err', !ok); node.setAttribute('aria-invalid', String(!ok)); }
+    else node.setError(!ok);
+    if (!ok) bad.push(node);
+  };
   const fn = $('fn').value.trim(), ln = $('ln').value.trim();
   const date = parseDate($('dt').value), time = parseTime($('tm').value);
+  const today = new Date(HIS.today); today.setHours(0, 0, 0, 0);
+  const dobParts = [S.month.value, S.day.value, S.year.value];
+  const dob = parseDate((MONTHS.indexOf(S.month.value) + 1) + '/' + S.day.value + '/' + S.year.value);
+  const emailError = $('em').validity.valid ? '' : 'Email must be a valid address, e.g. name@example.com.';
+  const birthError = !dobParts.some(Boolean) || dob ? '' : 'Date of birth must be a real calendar date. Choose a month, day and year.';
+  const dateError = !date ? 'Appointment date must be a valid date in MM/DD/YYYY format.' : date < today ? 'Appointment date cannot be in the past. Choose today or later.' : '';
+  $('af-email-error').textContent = emailError;
+  $('af-birth-error').textContent = birthError;
+  $('af-date-error').textContent = dateError;
   need(!!fn, $('fn')); need(!!ln, $('ln'));
+  need(!emailError, $('em'));
+  [S.month, S.day, S.year].forEach(s => need(!birthError, s));
   need(!!S.doc.value, S.doc); need(!!S.kind.value, S.kind);
-  need(!!date, $('dt')); need(!!time, $('tm'));
+  need(!dateError, $('dt')); need(!!time, $('tm'));
   if (bad.length) {
-    $('msg').textContent = 'Please complete the highlighted fields. Date is MM/DD/YYYY and time looks like 10:30 AM.';
+    $('msg').textContent = [emailError, birthError, dateError].filter(Boolean).join(' ') || 'Please complete the highlighted fields. Date is MM/DD/YYYY and time looks like 10:30 AM.';
     const first = bad[0];
     (first.focus ? first : first.el.querySelector('button')).focus();
     return;
@@ -123,7 +135,7 @@ $('confirm').onclick = () => {
     patient: fn + (mi ? ' ' + mi.replace(/\.?$/, '.') : '') + ' ' + ln,
     kind: S.kind.value, doctor: S.doc.value, status: 'Pending',
     date: dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()), time: p2(dt.getHours()) + ':' + p2(dt.getMinutes()),
-    when: HIS.fmtShort(dt) + ' \u2022 ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+    when: HIS.fmtShort(dt) + ' \u2022 ' + HIS.format.time(recDateTime(date, time)),
     patientInfo: { phone: $('ph').value, email: $('em').value, address: $('ad').value, dob: [S.month.value, S.day.value, S.year.value], sex: S.sex.value, civil: S.civil.value,
       bp: $('bp').value, temp: $('tp').value, weight: $('wt').value, height: $('ht').value, notes: $('nt').value }
   };
@@ -131,6 +143,6 @@ $('confirm').onclick = () => {
   if (!made.ok) { $('msg').textContent = made.error; HIS.kit.toast(made.error); return; }
   location.href = 'appointment-confirmed.html';
 };
-document.querySelectorAll('.f-in').forEach(i => i.addEventListener('input', () => i.classList.remove('err')));
+document.querySelectorAll('.f-in').forEach(i => i.addEventListener('input', () => { i.classList.remove('err'); i.removeAttribute('aria-invalid'); }));
 </script>
 </body></html>

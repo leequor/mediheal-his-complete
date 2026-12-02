@@ -22,7 +22,7 @@
   var TODAY = new Date('2026-08-31T12:00:00+08:00');
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function day(iso) {
     if (!iso) return '\u2014';
@@ -50,7 +50,7 @@
 
     stage.innerHTML =
       "<h1 class='ad-title'>Configuration</h1>" +
-      "<p class='ad-sub'>Only service tariffs are administered here. The laboratory catalogue, the bed inventory, the payroll policy and the department list are fixed for this facility and shown read-only below.</p>" +
+      "<p class='ad-sub'>Update service prices and review their effective dates. Laboratory, bed, payroll and department settings below are read-only.</p>" +
       "<div class='ad-body'>" +
 
       "<div class='ad-kpis'>" +
@@ -72,7 +72,7 @@
           "<span class='ad-who'><b>" + esc(t.description) + '</b><small>' + esc(HIS.tariffs.CATEGORIES[t.category] || t.category) + '</small></span>' +
           "<span class='num'>" + peso(t.price) + '</span>' +
           "<span class='mu'>" + esc(day(t.effectiveFrom)) + '</span>' +
-          "<span>" + (t.proposed ? "<span class='badge warn'>Proposed</span>" : "<span class='badge ok'>Active</span>") + '</span>' +
+          "<span><span class='badge ok'>Active</span></span>" +
           "<span style='text-align:right'><button class='ad-btn ghost' data-act='history' data-code='" + esc(t.code) + "'>History</button></span></div>";
       }).join('') : "<div class='ad-empty'><b>No tariff matches</b>Clear the search.</div>") +
       "<div class='ad-foot'>A price is superseded, never edited and never deleted: a new row takes over from its effective " +
@@ -168,11 +168,11 @@
         "<div class='ac-f'><label for='cfPrice'>New price (\u20b1)</label><input id='cfPrice' name='price' type='number' min='0' step='0.01' required></div>" +
         "<div class='ac-f'><label for='cfFrom'>Effective from</label><input id='cfFrom' name='effectiveFrom' type='date' required></div>" +
         '</div>' +
-        "<div class='ac-f'><label for='cfProp'>State</label><select id='cfProp' name='proposed'>" +
-        "<option value=''>Active as soon as its date arrives</option>" +
-        "<option value='1'>Proposed — shown but not applied</option></select></div>" +
-        "<p class='ac-hint'>A price that starts in the future is listed as scheduled and is not returned by " +
-        '<code>priceFor()</code> until its date. Nothing already charged is recalculated.</p>',
+        "<div class='ac-f'><label for='cfProp'>History label</label><select id='cfProp' name='proposed'>" +
+        "<option value=''>Standard price</option>" +
+        "<option value='1'>Proposed price — activates on effective date</option></select></div>" +
+        "<p class='ac-hint'>Every saved price, including a proposed price, applies from its effective date. " +
+        'Earlier charges keep their original price.</p>',
       onSubmit: function (v, err) {
         var t = HIS.tariffs.current(TODAY).filter(function (x) { return x.code === v.code; })[0];
         var r = HIS.tariffs.setPrice({

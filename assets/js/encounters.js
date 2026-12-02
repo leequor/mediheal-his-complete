@@ -188,6 +188,19 @@
     return { ok: true, encounter: e };
   }
 
+  // Reopen the episode owned by an admission when a discharge was entered in error.
+  function reopenAdmission(id, admissionId, reason) {
+    var rows = read(), e = rows.filter(function (x) { return x.id === id; })[0];
+    if (!e || e.kind !== 'inpatient' || e.admissionId !== admissionId) return { ok: false, error: 'The admission encounter could not be verified.' };
+    if (e.status !== 'completed') return { ok: false, error: 'Only a completed admission encounter can be reopened.' };
+    if (!String(reason || '').trim()) return { ok: false, error: 'Reopening an encounter needs a reason.' };
+    if (rows.some(function (other) { return other.id !== id && other.patientId === e.patientId && other.status === 'open'; })) return { ok: false, error: 'This patient already has another open encounter. Review that episode first.' };
+    e.status = 'open'; e.closedAt = null; e.closedBy = null; e.disposition = null;
+    save(rows);
+    audit('Admission encounter reopened — ' + e.id + ' · ' + String(reason).trim(), e.id, 'completed', 'open');
+    return { ok: true, encounter: e };
+  }
+
   function cancel(id, reason) {
     var rows = read(), e = rows.filter(function (x) { return x.id === id; })[0];
     if (!e) return { ok: false, error: 'Encounter not found.' };
@@ -231,7 +244,8 @@
     KEY: KEY, KINDS: KINDS, STATUSES: STATUSES,
     all: all, byId: byId, forPatient: forPatient, openFor: openFor, invoiceOf: invoiceOf,
     open: open, ensure: ensure, attachInvoice: attachInvoice, attachAdmission: attachAdmission,
-    complete: complete, cancel: cancel,
+    complete: complete, cancel: cancel, reopenAdmission: reopenAdmission,
     stats: stats
   };
+  ['open', 'ensure', 'attachInvoice', 'attachAdmission', 'complete', 'cancel', 'reopenAdmission'].forEach(function (name) { HIS.encounters[name] = HIS.store.atomic(HIS.encounters[name]); });
 })();

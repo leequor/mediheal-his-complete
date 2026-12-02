@@ -231,7 +231,9 @@ await withHospital(async page => {
 
 await withHospital(async page => {
   const r = await page.evaluate(`(() => {
-    const a = (${ADMIT})('PT-99210', 'Cardiology Ward', 'Private', '2026-09-01T09:00:00+08:00');
+    // PT-99210 has a separate seeded open outpatient episode; use a patient without one so this
+    // boundary case tests reopening the admission itself, not the other-episode safety refusal.
+    const a = (${ADMIT})('PT-99209', 'Cardiology Ward', 'Private', '2026-09-01T09:00:00+08:00');
     HIS.admissions.discharge(a.id, { disposition: 'Discharged home', summary: 'Stable.', at: '2026-09-02T15:00:00+08:00' });
     const bedFree = HIS.admissions.bedStatus(a.bed);
     const reopen = HIS.admissions.cancelDischarge(a.id, 'discharge recorded against the wrong patient');

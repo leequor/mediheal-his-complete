@@ -16,13 +16,13 @@
   var tab = (window.HIS.deepLink && HIS.deepLink.param('tab')) === 'all' ? 'all' : 'unbilled', q = '';
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function when(iso) {
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
-    return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return HIS.format.dateTime(iso);
   }
   function patientName(id) {
     var p = HIS.registry && HIS.registry.byId(id);
@@ -46,7 +46,7 @@
 
     stage.innerHTML =
       "<h1 class='ad-title'>Charges</h1>" +
-      "<p class='ad-sub'>Every billable service raises a price event here. A charge with no invoice waits in the unbilled queue until it is assigned to one.</p>" +
+      "<p class='ad-sub'>Review services not yet included on an invoice, then assign each charge to the correct patient account.</p>" +
       "<div class='ad-body'>" +
 
       "<div class='ad-kpis'>" +
@@ -90,7 +90,7 @@
           '</span></div>';
       }).join('') : "<div class='ad-empty'><b>" + (tab === 'unbilled' ? 'The unbilled queue is empty' : 'No charges yet') + '</b>' +
         (tab === 'unbilled' ? 'Every charge raised so far is on an invoice.' : 'Order a test, dispense a drug, complete a consultation or post a room charge.') + '</div>') +
-      "<div class='ad-foot'>A charge is a price, not money: it raises what is owed and never appears as a collection. " +
+      "<div class='ad-foot'>Charges increase the bill. Payments are recorded separately in Billing. " +
       'Voided rows stay on file with the reason and the operator who voided them.</div>' +
       '</div>' +
 

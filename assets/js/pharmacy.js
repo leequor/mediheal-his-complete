@@ -316,14 +316,18 @@
     if (new Date(input.expiry).getTime() < Date.now()) return { ok: false, error: 'That batch is already expired.' };
     if (['unitCost', 'price', 'reorder'].some(function (k) { var n = Number(input[k] == null || input[k] === '' ? 0 : input[k]); return !isFinite(n) || n < 0 || n > Number.MAX_SAFE_INTEGER / 100; })) return { ok: false, error: 'Cost, price and reorder level must be finite, non-negative numbers.' };
     var batches = stock();
+    var prior = batches.filter(function (b) { return b.drug === String(input.drug).trim() && isFinite(b.price) && b.price > 0; }).slice(-1)[0] || {};
+    var price = Number(input.price == null || input.price === '' ? prior.price : input.price);
+    if (!isFinite(price) || price <= 0 || price > Number.MAX_SAFE_INTEGER / 100) return { ok: false, error: 'Record a valid retail price greater than zero before receiving this medication.' };
+    var reorder = Number(input.reorder == null || input.reorder === '' ? prior.reorder || 0 : input.reorder);
     var b = {
       id: 'BT-' + String(batches.length + 1).padStart(4, '0'),
-      drug: String(input.drug).trim(), generic: input.generic || '', brand: input.brand || '',
-      strength: input.strength || '', form: input.form || '', route: input.route || '',
+      drug: String(input.drug).trim(), generic: input.generic || prior.generic || '', brand: input.brand || prior.brand || '',
+      strength: input.strength || prior.strength || '', form: input.form || prior.form || '', route: input.route || prior.route || '',
       batch: String(input.batch || '').trim() || 'BATCH-' + (batches.length + 1),
-      qty: qty, unit: input.unit || 'tablet', reorder: Number(input.reorder) || 0,
+      qty: qty, unit: input.unit || prior.unit || 'tablet', reorder: reorder,
       expiry: input.expiry, supplier: String(input.supplier || '').trim(),
-      unitCost: Number(input.unitCost) || 0, price: Number(input.price) || 0
+      unitCost: Number(input.unitCost) || 0, price: price
     };
     batches.push(b);
     saveStock(batches);

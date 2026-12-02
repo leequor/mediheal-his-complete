@@ -1,4 +1,4 @@
-// Custom select for the form screens. Looks like the Figma select frames (white, r10, shadow, chevron) and opens a list below.
+// Custom select for the appointment form, using the shared Mediheal control styles.
 // Usage: const s = fSelect(el, { options: [...], placeholder: 'Month', onChange }); s.value -> selected text or ''; s.setError(true|false)
 const F_CHEV = "<svg viewBox='0 0 24 24' fill='none' stroke='#000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg>";
 function fSelect(el, { options, placeholder, onChange }) {
@@ -7,12 +7,22 @@ function fSelect(el, { options, placeholder, onChange }) {
     options.map((o, i) => "<button type='button' role='option' data-i='" + i + "'>" + o + '</button>').join('') + '</div>';
   const b = el.querySelector('.b');
   const v = el.querySelector('.v');
+  const list = el.querySelector('.p');
+  list.id = el.id + '-options';
+  b.setAttribute('aria-controls', list.id);
+  if (el.getAttribute('aria-labelledby')) {
+    b.setAttribute('aria-labelledby', el.getAttribute('aria-labelledby'));
+    list.setAttribute('aria-labelledby', el.getAttribute('aria-labelledby'));
+  } else {
+    b.setAttribute('aria-label', el.getAttribute('aria-label') || placeholder);
+    list.setAttribute('aria-label', el.getAttribute('aria-label') || placeholder);
+  }
   let value = '';
   v.textContent = placeholder;
   const setOpen = open => { el.classList.toggle('open', open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); };
   b.onclick = e => {
     e.stopPropagation();
-    document.querySelectorAll('.f-sel.open').forEach(d => d !== el && d.classList.remove('open'));
+    document.querySelectorAll('.f-sel.open').forEach(d => { if (d !== el) fCloseSelect(d); });
     setOpen(!el.classList.contains('open'));
   };
   el.querySelector('.p').onclick = e => {
@@ -22,10 +32,13 @@ function fSelect(el, { options, placeholder, onChange }) {
     el.querySelectorAll('[role=option]').forEach(item => item.setAttribute('aria-selected', item === o ? 'true' : 'false'));
     v.textContent = value;
     el.classList.remove('err');
+    b.removeAttribute('aria-invalid');
     setOpen(false);
+    b.focus();
     if (onChange) onChange(value);
   };
   el.addEventListener('keydown', e => {
+    if (e.key === 'Tab') { setOpen(false); return; }
     if (e.key === 'Escape') { e.preventDefault(); setOpen(false); b.focus(); return; }
     if (['ArrowDown', 'ArrowUp', 'Home', 'End'].indexOf(e.key) < 0) return;
     e.preventDefault(); setOpen(true);
@@ -38,7 +51,8 @@ function fSelect(el, { options, placeholder, onChange }) {
     get value() { return value; },
     el,
     focus: () => b.focus(),
-    setError: on => el.classList.toggle('err', on)
+    setError: on => { el.classList.toggle('err', on); b.setAttribute('aria-invalid', String(!!on)); }
   };
 }
-document.addEventListener('click', () => document.querySelectorAll('.f-sel.open').forEach(d => d.classList.remove('open')));
+function fCloseSelect(el) { el.classList.remove('open'); el.querySelector('.b').setAttribute('aria-expanded', 'false'); }
+document.addEventListener('click', () => document.querySelectorAll('.f-sel.open').forEach(fCloseSelect));

@@ -2,7 +2,7 @@
 // Add personnel modal (2030:4480), Edit personnel modal (2030:4777).
 // Prototype links read: Add personnel 623:1854 -> 2030:4480; Edit personnel 623:1970 -> 2030:4777; Department filter 623:1871 -> 4001:3264; employee rows have NO reaction in Figma.
 // Additions (not in Figma): clicking a row selects that employee (profiles other than EMP-002 are derived), live search, department filter really filters.
-// Add / Edit / Deactivate persist to `mh_personnel` (sessionStorage, reset on sign-out like every other demo record), so a refresh keeps the roster.
+// Add / Edit / Deactivate persist to `mh_personnel` in localStorage across reloads and sign-out.
 // The directory rows live in a scrolling viewport: the eighth row ends exactly where the footer begins, and the ninth scrolls instead of
 // painting over the footer and past the card (the defect reported on 2026-11-22).
 (function () {
@@ -35,23 +35,29 @@
   // Only the demo seed lives in data-personnel.js.
   var KEY = 'mh_personnel';
   var saved = HIS.store ? HIS.store.get(KEY, null) : null;
+  var savedRoster = JSON.stringify(saved);
+  if (Array.isArray(saved)) saved = saved.filter(function (e) { return e && typeof e === 'object' && typeof e.id === 'string' && typeof e.name === 'string' && typeof e.role === 'string' && typeof e.dept === 'string'; });
   if (Array.isArray(saved) && saved.length) P.emps = saved;
   // Repair the old sample job labels without overwriting later HR edits.
   var jobs = { 'EMP-006': ['Medical Technologist', 'Laboratory', 'Pharmacist', 'Pharmacy'], 'EMP-007': ['Pharmacist', 'Pharmacy', 'Staff Nurse', 'Nursing'], 'EMP-008': ['Administrative Officer', 'Administration', 'Medical Technologist', 'Laboratory'] };
   P.emps.forEach(function (e) { var j = jobs[e.id]; if (j && e.role === j[0] && e.dept === j[1]) { e.role = j[2]; e.dept = j[3]; } });
-  HIS.store.set(KEY, P.emps);
-  function persist() {
-    if (!HIS.store) return;
+  if (savedRoster !== JSON.stringify(P.emps)) HIS.store.set(KEY, P.emps);
+  function persist(changedId) {
+    if (!HIS.store) return false;
+    var latest = HIS.store.get(KEY, []), changed = byId(changedId);
     if (!HIS.rbac.can('payroll')) {
-      var latest = HIS.store.get(KEY, []);
       P.emps.forEach(function (e) { var current = latest.filter(function (r) { return r.id === e.id; })[0]; if (current && current.payroll) e.payroll = current.payroll; });
     }
-    HIS.store.set(KEY, P.emps);
+    var rows = latest.map(function (e) { return e.id === changedId ? changed : e; });
+    if (!rows.some(function (e) { return e.id === changedId; })) rows.push(changed);
+    if (!HIS.store.set(KEY, rows)) return false;
+    P.emps = rows;
+    return true;
   }
   // Next free EMP-nnn from the highest number present, so a removed tail cannot reuse an id.
   function nextId() {
     var max = 0;
-    P.emps.forEach(function (e) { var n = parseInt(String(e.id).replace(/\D/g, ''), 10); if (n > max) max = n; });
+    HIS.store.get(KEY, P.emps).forEach(function (e) { var n = parseInt(String(e.id).replace(/\D/g, ''), 10); if (n > max) max = n; });
     return 'EMP-' + ('00' + (max + 1)).slice(-3);
   }
 
@@ -61,14 +67,14 @@
     return P.emps.filter(function (e) {
       if (HIS.rbac.key() === 'depthead' && e.dept !== HIS.auth.account().dept) return false;
       return (st.dept === ALL || e.dept === st.dept) && (!st.q || (e.name + ' ' + e.id + ' ' + e.role + ' ' + e.dept).toLowerCase().indexOf(st.q.trim().toLowerCase()) > -1);
-    });
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, 'en-PH', { sensitivity: 'base' }); });
   }
 
   function top() {
     var E = P.emps, act = E.filter(function (e) { return e.status === 'Active'; }).length, dn = {};
     E.forEach(function (e) { dn[e.dept] = 1; });
     var h = "<h1 class='pe-a pe-t' style='left:68px;top:115px'>Personnel Details</h1>" + at('pe-d', 68, 166, 'Manage employee records, contact information and employment details.');
-    h += at('pe-card pe-sum', 68, 207, '');
+    h += "<section class='pe-overview' aria-label='Personnel overview'>" + at('pe-card pe-sum', 68, 207, '');
     h += at('pe-ico', 88, 224, ic('group', 22, 1.7));
     h += at('pe-v1', 152, 226.5, E.length + ' employees') + at('pe-l', 152, 252.5, 'Hospital personnel directory');
     h += at('pe-sd', 319, 229, '');
@@ -76,13 +82,13 @@
     h += at('pe-sd', 499, 229, '');
     h += at('pe-v2', 520, 228.5, act + ' active records') + at('pe-l', 520, 250.5, 'Updated Aug 31, 2026');
     h += "<button class='pe-a pe-add' data-modal='add'>" + ic('userplus', 20, 1.8) + '<span>Add personnel</span></button>';
-    return h;
+    return h + '</section>';
   }
 
   function directory() {
     var v = visible();
     var h = at('pe-card pe-dir', 68, 309, '');
-    h += at('pe-h2', 92, 333, 'Employee directory') + at('pe-s12', 92, 362, 'Select an employee to view their record.');
+    h += at('pe-h2', 92, 333, 'Employee directory') + at('pe-s12', 92, 362, 'Sorted A–Z by name. Select an employee to view their record.');
     h += at('pe-cnt', 400, 347.5, String(v.length), 'width:100px');
     h += "<div class='pe-a pe-search'>" + ic('search', 18, 1.8) + "<input id='peq' placeholder='Search employee name or ID' aria-label='Search employee' value='" + esc(st.q) + "'></div>";
     h += "<button class='pe-a pe-flt" + (st.menu ? ' open' : '') + "' id='ped'><span class='v'>" + esc(st.dept) + '</span>' + ic('down', 16, 2) + '</button>';
@@ -99,7 +105,7 @@
     h += '</div>';
     h += "<div class='pe-a pe-ft'>" + at('pe-s12', 24, 18, 'Showing ' + (v.length ? '1\u2013' + v.length : '0') + ' of ' + P.emps.length + ' employees', 'font-size:11px;line-height:13.31px');
     h += at('pe-l', 375, 18, 'Page 1 of 1', 'color:#15405a') + '</div>';
-    return h;
+    return "<section class='pe-directory' aria-label='Employee directory'>" + h + '</section>';
   }
 
   function field(l, t, lab, val) { return at('pe-fl', l, t, esc(lab)) + at('pe-fv', l, t + 19, esc(val)); }
@@ -131,7 +137,7 @@
     h += at('pe-sico', 572, 1027, ic('phone', 17, 1.8)) + at('pe-sh', 598, 1026, 'Emergency contact');
     h += rows([['Contact name', e.ec.name], ['Relationship', e.ec.rel], ['Primary phone', e.ec.phone], ['Alternative phone', e.ec.alt]], 1063);
     h += "<div class='pe-a pe-foot'>" + at('pe-l', 24, 16, ic('shield', 15, 1.8, 'color:#6f8890'), '') + at('pe-l', 46, 17, 'Confidential personnel record') + at('pe-l', 580, 17, 'Updated Aug 31, 2026 \u00b7 HR Administration', 'width:220px;text-align:right') + '</div>';
-    return h;
+    return "<section class='pe-profile' aria-label='Employee profile'>" + h + '</section>';
   }
 
   function menu() {
@@ -173,12 +179,12 @@
   function revealSel() {
     var box = document.getElementById('perows'); if (!box) return;
     var row = box.querySelector('.pe-r.on'); if (!row) return;
-    var top = row.offsetTop, h = row.offsetHeight;
+    var top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, h = row.offsetHeight;
     if (top < box.scrollTop) box.scrollTop = top;
     else if (top + h > box.scrollTop + box.clientHeight) box.scrollTop = top + h - box.clientHeight;
   }
   function render(keepFocus) {
-    wrap.innerHTML = top() + directory() + profile() + "<div id='pemenu'>" + menu() + "</div><div id='pemodal'>" + modal() + '</div>';
+    wrap.innerHTML = HIS.info.masterDetail(top(), directory(), profile(), 'pe', 'employee') + "<div id='pemenu'>" + menu() + "</div><div id='pemodal'>" + modal() + '</div>';
     if (keepFocus) { var q = document.getElementById('peq'); q.focus(); var c = st.caret == null ? q.value.length : st.caret; q.setSelectionRange(c, c); }
     // A new record appended below the fold would look exactly like a record that was not added.
     if (st.reveal) { revealSel(); st.reveal = false; }
@@ -198,7 +204,7 @@
     if (r) { st.sel = r.dataset.emp; render(); return; }
     var m = T.closest('[data-modal]'); if (m) { st.modal = m.dataset.modal; render(); return; }
     if (!HIS.rbac.can('personnel')) { if (T.closest('[data-off],[data-ok]')) tip('Only HR can change personnel records.'); return; }
-    if (T.closest('[data-off]')) { var x = byId(st.sel); x.status = 'Inactive'; persist(); st.modal = ''; render(); tip(x.name + ' marked Inactive'); return; }
+    if (T.closest('[data-off]')) { var x = byId(st.sel), oldStatus = x.status; x.status = 'Inactive'; if (!persist(x.id)) { x.status = oldStatus; tip('The personnel record was not saved. Please retry.'); return; } st.modal = ''; render(); tip(x.name + ' marked Inactive'); return; }
     if (T.closest('[data-ok]')) {
       var f = readForm(), bad = false;
       if (f.salary && (!(Number(f.salary) > 0) || !isFinite(Number(f.salary)))) { tip('Enter a positive monthly salary, or leave it empty until pay setup is ready.'); return; }
@@ -208,13 +214,14 @@
         var id = nextId();
         P.emps.push({ id: id, name: f.full, role: f.role, dept: f.dept, status: 'Active', full: f.full, dob: '', sex: '\u2014', civil: '\u2014', email: '\u2014', mobile: '\u2014', addr: f.addr || '\u2014', office: '\u2014', type: f.type, joined: P.today, reports: P.chief, ec: parseEc(f.ec) });
         P.emps[P.emps.length - 1].payroll = { monthlyBasic: Number(f.salary) || 0, category: f.category };
-        persist();
+        if (!persist(id)) { P.emps.pop(); tip('The personnel record was not saved. Please retry.'); return; }
         st.sel = id; st.q = ''; st.dept = ALL; st.modal = ''; st.reveal = true; render(); tip(f.full + ' added as ' + id);
       } else {
         var e = byId(st.sel);
+        var previous = JSON.parse(JSON.stringify(e));
         e.full = f.full; e.name = f.full; e.role = f.role; e.dept = f.dept; e.type = f.type; e.addr = f.addr || '\u2014'; e.ec = parseEc(f.ec, e.ec);
         if (HIS.rbac.can('payroll')) e.payroll = Object.assign({}, e.payroll, { monthlyBasic: Number(f.salary) || 0, category: f.category });
-        persist();
+        if (!persist(e.id)) { Object.assign(e, previous); tip('The personnel record was not saved. Please retry.'); return; }
         st.modal = ''; render(); tip('Changes saved for ' + e.name);
       }
     }

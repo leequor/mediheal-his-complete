@@ -1,6 +1,9 @@
 /* Fixed 1440px stage, same as the Figma frames. Positions come from Figma (absolute coords minus frame origin). */
 *{box-sizing:border-box}
 body{margin:0;min-width:1440px;background:var(--bg);color:var(--body);font:14px/1.3 var(--font-inter);position:relative}
+.skip-link:not(:focus){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+.skip-link:focus{position:fixed;left:16px;top:12px;z-index:10000;padding:11px 16px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--section);box-shadow:0 4px 14px rgba(0,0,0,.15);font:600 14px/20px var(--font-inter)}
+.stage:focus{outline:none}
 /* marble background (session 15): Figma = #f6fafd + image fill (FILL = cover, centered) per frame. The uploaded background.jpg is already pale (about #fff to #d8ebf8), so at the old 20% opacity it was invisible; it is shown at full strength and scrolls with the page like the Figma frame fill (was position:fixed, opacity .2). */
 body::before{content:'';position:absolute;inset:0;z-index:-1;background:url(../img/background.jpg) center/cover no-repeat}
 a{color:inherit;text-decoration:none}
@@ -23,7 +26,8 @@ button{font-family:inherit;cursor:pointer}
 .bell{position:relative;left:1142px;top:21px;width:40px;height:40px;border-radius:20px;background:#15405a;border:0;color:#fff;display:grid;place-items:center}
 .bell b{position:absolute;top:-2px;right:-2px;width:16px;height:16px;border-radius:50%;background:#e0322c;font:600 10px/16px var(--font-inter);text-align:center}
 .hd .sep{left:1206px;top:25px;width:1px;height:32px;background:#2a6487}
-.profile{left:1230px;top:20px;height:42px;display:flex;align-items:center;gap:10px;color:#fff}
+.profile{left:1230px;top:20px;height:42px;max-width:190px;display:flex;align-items:center;gap:10px;color:#fff}
+.profile > div{min-width:0}
 .avatar{position:relative;width:42px;height:42px;border-radius:21px;background:#dff9ff;color:#1b4e6b;display:grid;place-items:center;font:700 14px var(--font-inter);overflow:hidden;flex:none}
 .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* Initials avatar. Size, tint and line-height are set inline from the account, so one person keeps
@@ -34,7 +38,7 @@ button{font-family:inherit;cursor:pointer}
    (height + ascent - descent) / 2, which centres the cap height. letter-spacing is zero because it
    adds trailing space after the last letter and pushes the pair left of centre. */
 .av-d{display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;font:700 15px/1 var(--font-inter);letter-spacing:0;overflow:hidden;text-align:center;white-space:nowrap;user-select:none}
-.profile .nm{font:600 13px/16px var(--font-inter);white-space:nowrap}
+.profile .nm{display:block;max-width:138px;overflow:hidden;text-overflow:ellipsis;font:600 13px/16px var(--font-inter);white-space:nowrap}
 .profile small{display:block;font:500 10px/12px var(--font-inter);letter-spacing:.06em;color:#b9d6e8}
 
 /* Sidebar / drawer.

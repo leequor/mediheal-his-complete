@@ -74,17 +74,8 @@
   // '1 invoice(s)' reads like an unfilled placeholder.
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function money(n) { return peso(n); }
-  function manilaDate(iso, withTime) {
-    if (!iso) return '\u2014';
-    var d = new Date(iso);
-    if (isNaN(d)) return String(iso);
-    // Built from two formatted parts rather than one string with a comma swapped for a middot:
-    // that swap also hit the comma inside "Feb 2, 2010", which read as "Feb 2 · 2010".
-    var date = d.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
-    if (!withTime) return date;
-    var time = d.toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' });
-    return date + ' \u00b7 ' + time;
-  }
+  function amount(n) { return Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function manilaDate(iso, withTime) { return withTime ? HIS.format.dateTime(iso) : HIS.format.date(iso); }
   function badge(text, kind) { return "<span class='pt-badge " + (kind || 'off') + "'>" + esc(text) + '</span>'; }
   function statusBadge(status) {
     var map = {
@@ -102,10 +93,12 @@
     return "<section class='pt-block'><div class='pt-block-h'><h2>" + esc(title) + '</h2>' +
       (action || '') + "</div><div class='pt-block-b'>" + body + '</div></section>';
   }
+  function manilaHour() { return Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', hour12: false })); }
   function greeting() {
-    var h = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', hour12: false }));
+    var h = manilaHour();
     return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   }
+
 
   // ---- shared data reads ----------------------------------------------------------------------
   function consultFor(id) { return ((HIS.consult && HIS.consult.pts) || []).filter(function (p) { return p.id === id; })[0] || null; }
@@ -115,12 +108,14 @@
 
   function invoiceSummary(patientId) {
     var bills = HIS.registry.invoicesFor(patientId);
-    var billed = 0, paid = 0;
+    var billed = 0, paid = 0, covered = 0, balance = 0;
     bills.forEach(function (b) {
       billed += Number(HIS.ledger.invoiceAmount(b)) || 0;
       paid += HIS.ledger.paidOf(b);
+      covered += HIS.ledger.coveredOf(b);
+      balance += HIS.ledger.toCentavos(HIS.ledger.balanceOf(b));
     });
-    return { bills: bills, billed: billed, paid: paid, balance: Math.round((billed - paid) * 100) / 100 };
+    return { bills: bills, billed: billed, paid: paid, covered: covered, balance: HIS.ledger.toPesos(balance) };
   }
 
   // ---- views ----------------------------------------------------------------------------------
@@ -141,12 +136,14 @@
     h += "<div class='pt-banner'><span><b>Sample records.</b> All information shown here is fictitious. " +
       'This portal reads the same browser storage as the staff console, so it does not sync between devices.</span></div>';
 
-    h += "<div class='pt-cards'>";
+    // Lead in DOM and visual order; the amount still comes from the owning ledger summary.
+    h += "<div class='pt-cards pt-home-cards'>";
+    h += "<div class='pt-card pt-home-due'><div><span class='l'>Total amount due</span><span class='n'>" +
+      money(inv.balance) + '</span><span class="s">' + (inv.bills.length ? plural(inv.bills.length, 'invoice') + ' on file · After recorded payments, coverage and discounts' : 'No invoices') +
+      "</span></div><a class='pt-btn pt-statement-link' href='#billing'>" + (inv.bills.length ? 'View statement' : 'View billing') + '</a></div>';
     h += "<div class='pt-card'><span class='l'>Next appointment</span><span class='n'>" +
       (up.length ? esc(up[0].when.split('\u2022')[0].trim()) : '\u2014') + '</span><span class="s">' +
       (up.length ? esc(up[0].kind + ' \u00b7 ' + up[0].doctor) : 'Nothing scheduled') + '</span></div>';
-    h += "<div class='pt-card'><span class='l'>Outstanding balance</span><span class='n" + (inv.balance > 0 ? ' bad' : ' ok') + "'>" +
-      money(inv.balance) + '</span><span class="s">' + (inv.bills.length ? plural(inv.bills.length, 'invoice') + ' on file' : 'No invoices') + '</span></div>';
     h += "<div class='pt-card'><span class='l'>Active medications</span><span class='n'>" + meds.length +
       '</span><span class="s">' + (meds.length ? esc(meds.slice(0, 2).join(', ')) : 'None prescribed') + '</span></div>';
     h += "<div class='pt-card'><span class='l'>Results available</span><span class='n'>" + labs.length +
@@ -162,12 +159,12 @@
     var c = consultFor(p.id);
     if (c && c.rec) {
       var dx = plan && plan.f ? plan.f.pdx : null;
-      h += block('Latest consultation', "<div class='pt-kv'>" +
+      h += block('Latest consultation', "<dl class='pt-kv'>" +
         '<div><dt>Date</dt><dd>' + esc(c.rec.upd || 'Aug 31, 2026') + '</dd></div>' +
         '<div><dt>Attending doctor</dt><dd>' + esc(c.rec.s3 ? (c.rec.s3[0] || [])[1] : '\u2014') + '</dd></div>' +
         '<div><dt>Chief complaint</dt><dd>' + esc(c.cc || '\u2014') + '</dd></div>' +
         '<div><dt>Working diagnosis</dt><dd>' + esc(dx || 'Recorded after consultation') + '</dd></div>' +
-        '</div>', "<a class='pt-link' href='#medical'>Medical record</a>");
+        '</dl>', "<a class='pt-link' href='#medical'>Medical record</a>");
     }
 
     if (ctx.all.length > 1) {
@@ -191,7 +188,7 @@
       return true;
     });
 
-    var h = "<h1 class='pt-h1'>My appointments</h1><p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
+    var h = "<h1 class='pt-h1'>My appointments</h1>" + "<p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
     h += "<div class='pt-toolbar'><div class='pt-seg'>" +
       [['all', 'All'], ['up', 'Upcoming'], ['past', 'Past']].map(function (m) {
         return "<button data-apptmode='" + m[0] + "'" + (mode === m[0] ? " class='on'" : '') + '>' + m[1] + '</button>';
@@ -208,7 +205,7 @@
     }).join('');
     h += "<section class='pt-block'><div class='pt-block-h'><h2>Appointment history</h2>" +
       "<span class='pt-badge info'>" + plural(shown.length, 'record') + '</span></div>' +
-      "<table class='pt-tbl'><thead><tr><th>When</th><th>Type</th><th>Doctor</th><th>Status</th></tr></thead><tbody>" +
+      "<table class='pt-tbl' tabindex='0'><thead><tr><th>When</th><th>Type</th><th>Doctor</th><th>Status</th></tr></thead><tbody>" +
       rows + '</tbody></table></section>';
 
     h += "<div class='pt-banner'><span>To book, reschedule or cancel, contact the front desk at " +
@@ -224,40 +221,40 @@
     // working copy; releasing it would show a number nobody has checked.
     var labs = labFor(p.id).filter(function (o) { return o.status === 'Validated'; });
 
-    var h = "<h1 class='pt-h1'>My medical record</h1><p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) +
+    var h = "<h1 class='pt-h1'>My medical record</h1>" + "<p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) +
       ' \u00b7 ' + esc(p.bloodType || '\u2014') + ' \u00b7 allergy: ' + esc(p.allergies || 'None recorded') + '</p>';
-    h += "<div class='pt-banner'><span><b>Read-only.</b> These are the same records your care team sees. " +
-      'Nothing here is written for the portal: if a section is empty, no record exists yet.</span></div>';
+    h += "<div class='pt-banner'><span><b>Read-only.</b> Your care team updates this record. " +
+      'For corrections, use My profile or contact the front desk.</span></div>';
 
     if (c && c.rec) {
       var s1 = c.rec.s1 || [], s2 = c.rec.s2 || [], s3 = c.rec.s3 || [];
       var kv = function (rows) {
         return rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('');
       };
-      h += block('Consultation \u00b7 ' + (c.rec.upd || ''), "<div class='pt-kv'>" + kv(s1) + '</div>' +
+      h += block('Consultation \u00b7 ' + (c.rec.upd || ''), "<dl class='pt-kv'>" + kv(s1) + '</dl>' +
         "<div class='pt-block-h' style='border-top:1px solid var(--line-pt)'><h2>Vital signs</h2></div>" +
-        "<div class='pt-kv'>" + kv(s2) + '</div>' +
+        "<dl class='pt-kv'>" + kv(s2) + '</dl>' +
         "<div class='pt-block-h' style='border-top:1px solid var(--line-pt)'><h2>Visit</h2></div>" +
-        "<div class='pt-kv'>" + kv(s3) + '</div>');
+        "<dl class='pt-kv'>" + kv(s3) + '</dl>');
     } else {
       h += block('Consultations', empty('No consultation on file', 'A consultation record appears here once a doctor completes one.'));
     }
 
     if (plan && plan.f) {
-      h += block('Treatment plan', "<div class='pt-kv'>" +
+      h += block('Treatment plan', "<dl class='pt-kv'>" +
         '<div><dt>Primary diagnosis</dt><dd>' + esc(plan.f.pdx) + '</dd></div>' +
         '<div><dt>Started</dt><dd>' + esc(plan.f.started) + '</dd></div>' +
         '<div><dt>Goal</dt><dd>' + esc(plan.f.goal) + '</dd></div>' +
         '<div><dt>Duration</dt><dd>' + esc(plan.f.duration) + '</dd></div>' +
         '<div><dt>Monitoring</dt><dd>' + esc(plan.f.monitoring) + '</dd></div>' +
         '<div><dt>Next review</dt><dd>' + esc(plan.f.review) + '</dd></div>' +
-        '</div>');
+        '</dl>');
     }
 
     var rx = (window.HIS.pharmacy && HIS.pharmacy.forPatient) ? HIS.pharmacy.forPatient(p.id) : [];
     var rxBody;
     if (rx.length) {
-      rxBody = "<table class='pt-tbl'><thead><tr><th>Medication</th><th>Dosage</th><th>Status</th><th>Ordered</th></tr></thead><tbody>" +
+      rxBody = "<table class='pt-tbl' tabindex='0'><thead><tr><th>Medication</th><th>Dosage</th><th>Status</th><th>Ordered</th></tr></thead><tbody>" +
         rx.map(function (r) {
           return '<tr><td>' + esc(r.drug) + '</td><td>' + esc(r.dosage || '\u2014') + '</td><td>' +
             badge(r.status, r.status === 'Dispensed' ? 'ok' : r.status === 'Rejected' ? 'err' : 'warn') +
@@ -274,7 +271,7 @@
     h += block('Prescriptions', rxBody);
 
     if (nurse && nurse.rec && nurse.rec.meds) {
-      h += block('Medication administration', "<table class='pt-tbl'><thead><tr><th>Medication</th><th>Recorded</th></tr></thead><tbody>" +
+      h += block('Medication administration', "<table class='pt-tbl' tabindex='0'><thead><tr><th>Medication</th><th>Recorded</th></tr></thead><tbody>" +
         nurse.rec.meds.map(function (m) { return '<tr><td>' + esc(m[0]) + '</td><td>' + esc(m[1]) + '</td></tr>'; }).join('') +
         '</tbody></table>');
     }
@@ -287,7 +284,7 @@
     } else {
       // The lab record nests the reading under `result`; reading o.value here would silently show
       // blanks, which is how a portal and a laboratory drift apart.
-      labBody = "<table class='pt-tbl'><thead><tr><th>Test</th><th>Result</th><th>Reference</th><th>Flag</th><th>Validated</th></tr></thead><tbody>" +
+      labBody = "<table class='pt-tbl' tabindex='0'><thead><tr><th>Test</th><th>Result</th><th>Reference</th><th>Flag</th><th>Validated</th></tr></thead><tbody>" +
         labs.map(function (o) {
           var r = o.result || {};
           return '<tr><td>' + esc(o.test) + '</td><td>' + esc(r.value || '\u2014') + ' ' + esc(r.unit || '') +
@@ -305,14 +302,16 @@
     var inv = invoiceSummary(p.id);
     var bills = inv.bills;
 
-    var h = "<h1 class='pt-h1'>Billing</h1><p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
-    h += "<div class='pt-cards'>" +
-      "<div class='pt-card'><span class='l'>Total billed</span><span class='n'>" + money(inv.billed) + '</span><span class="s">' + plural(bills.length, 'invoice') + '</span></div>' +
-      "<div class='pt-card'><span class='l'>Paid</span><span class='n ok'>" + money(inv.paid) + '</span><span class="s">Across all invoices</span></div>' +
-      "<div class='pt-card'><span class='l'>Balance due</span><span class='n" + (inv.balance > 0 ? ' bad' : ' ok') + "'>" + money(inv.balance) + '</span><span class="s">Settle at the cashier</span></div>' +
-      "<div class='pt-card'><span class='l'>Coverage</span><span class='n'>" + esc(p.hmo && p.hmo.provider ? p.hmo.provider : '\u2014') + '</span><span class="s">' +
-      esc(p.philhealth ? 'PhilHealth ' + p.philhealth.eligibility : 'PhilHealth not checked') + '</span></div>' +
-      '</div>';
+    var h = "<h1 class='pt-h1'>Billing</h1>" + "<p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
+    h += "<div class='bill-due" + (inv.balance <= 0 ? ' settled' : '') + "'><div><span class='due-label'>Total amount due</span><strong class='due-value'>" + money(Math.max(0, inv.balance)) + "</strong><p>" +
+      (inv.balance < 0 ? 'No payment due. Your account has a credit of ' + money(-inv.balance) + '.' : inv.balance === 0 ? 'No payment due. You are all paid up.' : 'This is the remaining amount to pay after recorded payments, coverage and discounts.') + "</p></div><span class='due-status'>" + plural(bills.length, 'invoice') + "</span></div>";
+    h += "<div class='pt-cards pt-billing-summary'>" +
+      "<div class='pt-card'><span class='l'>Total charges</span><span class='n'>" + money(inv.billed) + '</span><span class="s">Before deductions</span></div>' +
+      "<div class='pt-card'><span class='l'>Less: payments received</span><span class='n ok'>" + money(inv.paid) + '</span><span class="s">Confirmed payments only</span></div>' +
+      "<div class='pt-card'><span class='l'>Less: coverage and discounts</span><span class='n ok'>" + money(inv.covered) + '</span><span class="s">Already applied to your bills</span></div>' +
+      "<div class='pt-card'><span class='l'>Coverage on file</span><span class='n'>" + esc(p.hmo && p.hmo.provider ? p.hmo.provider : '\u2014') + '</span><span class="s">' +
+      esc(p.philhealth ? 'PhilHealth ' + p.philhealth.eligibility : 'PhilHealth not checked') + '</span></div></div>';
+
 
     if (!bills.length) {
       h += block('Invoices', empty('No invoices', 'Charges raised during a visit appear here.'));
@@ -322,25 +321,26 @@
     bills.forEach(function (b) {
       var paid = HIS.ledger.paidOf(b), bal = HIS.ledger.balanceOf(b), st = HIS.ledger.statusOf(b);
       var items = b.items || [];
-      var body = "<table class='pt-tbl'><thead><tr><th>Charge</th><th class='num'>Qty</th><th class='num'>Rate</th><th class='num'>Amount</th></tr></thead><tbody>";
+      var body = "<div class='pt-invoice-summary'><span>" + (bal <= 0 ? 'No payment due' : 'Amount due for this invoice') + "</span><b>" + money(Math.max(0, bal)) + "</b></div><table class='pt-tbl' tabindex='0'><thead><tr><th>Charge</th><th class='num'>Qty</th><th class='num'>Rate</th><th class='num'>Amount</th></tr></thead><tbody>";
       if (items.length) {
         body += items.map(function (r) {
           return "<tr><td>" + esc(r[0]) + "</td><td class='num'>" + r[1] + "</td><td class='num'>" +
-            Number(r[2]).toLocaleString('en-PH') + "</td><td class='num'>" + Number(r[3]).toLocaleString('en-PH') + '</td></tr>';
+            amount(r[2]) + "</td><td class='num'>" + amount(r[3]) + '</td></tr>';
         }).join('');
       } else {
         body += "<tr><td>Summary charges (no itemised lines recorded for this invoice)</td><td class='num'>1</td><td class='num'>" +
-          Number(HIS.ledger.invoiceAmount(b)).toLocaleString('en-PH') + "</td><td class='num'>" + Number(HIS.ledger.invoiceAmount(b)).toLocaleString('en-PH') + '</td></tr>';
+          amount(HIS.ledger.invoiceAmount(b)) + "</td><td class='num'>" + amount(HIS.ledger.invoiceAmount(b)) + '</td></tr>';
       }
-      body += "<tr><td colspan='3' class='num'><b>Total</b></td><td class='num'><b>" + money(HIS.ledger.invoiceAmount(b)) + '</b></td></tr>';
-      body += "<tr><td colspan='3' class='num'>Paid</td><td class='num'>" + money(paid) + '</td></tr>';
-      body += "<tr><td colspan='3' class='num'><b>Balance</b></td><td class='num'><b>" + money(bal) + '</b></td></tr>';
+      body += "<tr><td colspan='3' class='num'>Total charges</td><td class='num'><b>" + money(HIS.ledger.invoiceAmount(b)) + '</td></tr>';
+      body += "<tr class='pt-deduction'><td colspan='3' class='num'>Less: coverage and discounts</td><td class='num'>−" + money(HIS.ledger.coveredOf(b)) + '</td></tr>';
+      body += "<tr class='pt-deduction'><td colspan='3' class='num'>Less: payments received</td><td class='num'>−" + money(paid) + '</td></tr>';
+      body += "<tr class='pt-due-row'><td colspan='3' class='num'><b>Balance due</b></td><td class='num'><b>" + money(bal) + '</b></td></tr>';
       body += '</tbody></table>';
 
       var txs = HIS.ledger.forInvoice(b.id);
       if (txs.length) {
         body += "<div class='pt-block-h' style='border-top:1px solid var(--line-pt)'><h2>Payment history</h2></div>" +
-          "<table class='pt-tbl'><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class='num'>Amount</th><th>Status</th></tr></thead><tbody>" +
+          "<table class='pt-tbl' tabindex='0'><thead><tr><th>Date</th><th>Method</th><th>Reference</th><th class='num'>Amount</th><th>Status</th></tr></thead><tbody>" +
           txs.map(function (t) {
             return '<tr><td>' + esc(manilaDate(t.at, true)) + '</td><td>' + esc(t.method) + '</td><td>' + esc(t.reference || '\u2014') +
               "</td><td class='num'>" + money(HIS.ledger.toPesos(t.amount)) + '</td><td>' +
@@ -352,9 +352,11 @@
         body, statusBadge(st) + " <button class='pt-btn sm' data-doc='statement:" + esc(b.id) + "'>Download</button>");
     });
 
-    h += "<div class='pt-banner'><span><b>Payment instructions.</b> Settle at the cashier, or ask for a " +
-      'GCash / Maya / QR Ph reference. Electronic payments recorded here are marked ' +
-      '"awaiting confirmation" until a cashier verifies the provider reference — no gateway is connected.</span></div>';
+    // The payment channels Filipino patients actually use, named the way they appear at a cashier.
+    h += "<div class='pt-banner pt-pay'><div><b>Ways to pay</b><ul class='pt-pay-list'>" +
+      ['Cash at the cashier', 'GCash', 'Maya', 'QR Ph', 'Bank transfer', 'Debit / credit card'].map(function (m) { return '<li>' + m + '</li>'; }).join('') +
+      '</ul><span>Ask the cashier for a payment reference before paying by GCash, Maya, QR Ph or bank transfer. ' +
+      'Electronic payments show as "awaiting confirmation" until the cashier verifies the reference.</span></div></div>';
     return h;
   };
 
@@ -363,17 +365,17 @@
     var appts = HIS.registry.appointmentsFor(p.id);
     var bills = HIS.registry.invoicesFor(p.id);
 
-    var h = "<h1 class='pt-h1'>Documents</h1><p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
-    h += "<div class='pt-banner'><span>Each tile generates a real PDF from the record it names. " +
-      'Nothing is pre-generated: if a record does not exist, its tile is not offered.</span></div>';
+    var h = "<h1 class='pt-h1'>Documents</h1>" + "<p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
+    h += "<div class='pt-banner'><span>Download your appointment confirmations, billing statements and available medical documents. " +
+      'Only documents linked to your record appear here.</span></div>';
 
     var tiles = [];
     appts.forEach(function (a, i) {
       tiles.push({ id: 'slip:' + i, title: 'Appointment slip', sub: a.when + ' \u00b7 ' + a.kind });
     });
     bills.forEach(function (b) {
-      tiles.push({ id: 'statement:' + b.id, title: 'Statement ' + b.id, sub: money(HIS.ledger.invoiceAmount(b)) + ' \u00b7 ' + HIS.ledger.statusOf(b) });
-      HIS.ledger.forInvoice(b.id).filter(function (t) { return t.status === 'posted'; }).forEach(function (t) {
+      tiles.push({ id: 'statement:' + b.id, title: 'Statement ' + b.id, sub: 'Amount due ' + money(Math.max(0, HIS.ledger.balanceOf(b))) + ' \u00b7 ' + HIS.ledger.statusOf(b) });
+      HIS.ledger.forInvoice(b.id).filter(function (t) { return t.status === 'posted' && t.kind === 'payment'; }).forEach(function (t) {
         tiles.push({ id: 'receipt:' + t.id, title: 'Receipt ' + t.id, sub: money(HIS.ledger.toPesos(t.amount)) + ' \u00b7 ' + t.method });
       });
     });
@@ -396,11 +398,11 @@
     var a = sessionAccount();
     var ad = p.address || {}, em = p.emergency || {}, ph = p.philhealth || {}, hm = p.hmo || {};
 
-    var h = "<h1 class='pt-h1'>My profile</h1><p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
+    var h = "<h1 class='pt-h1'>My profile</h1>" + "<p class='pt-sub'>" + esc(p.name) + ' \u00b7 ' + esc(p.id) + '</p>';
     h += "<div class='pt-banner'><span>Signed in as <b>" + esc(a.email) + '</b>. This record is owned by the hospital; ' +
       'changes go through a request so the audit trail stays intact.</span></div>';
 
-    h += block('Patient details', "<div class='pt-kv'>" +
+    h += block('Patient details', "<dl class='pt-kv'>" +
       '<div><dt>Full name</dt><dd>' + esc(p.name) + '</dd></div>' +
       '<div><dt>Date of birth</dt><dd>' + esc(manilaDate(p.dob)) + ' (' + esc(p.age) + ' yrs)</dd></div>' +
       '<div><dt>Sex</dt><dd>' + esc(p.sex || '\u2014') + '</dd></div>' +
@@ -409,31 +411,31 @@
       '<div><dt>Email</dt><dd>' + esc(p.email || '\u2014') + '</dd></div>' +
       '<div><dt>Blood type</dt><dd>' + esc(p.bloodType || '\u2014') + '</dd></div>' +
       '<div><dt>Allergies</dt><dd>' + esc(p.allergies || 'None recorded') + '</dd></div>' +
-      '</div>');
+      '</dl>');
 
-    h += block('Address', "<div class='pt-kv'>" +
+    h += block('Address', "<dl class='pt-kv'>" +
       '<div><dt>Street</dt><dd>' + esc(ad.street || '\u2014') + '</dd></div>' +
       '<div><dt>Barangay</dt><dd>' + esc(ad.barangay || '\u2014') + '</dd></div>' +
       '<div><dt>City / municipality</dt><dd>' + esc(ad.city || '\u2014') + '</dd></div>' +
       '<div><dt>Province</dt><dd>' + esc(ad.province || '\u2014') + '</dd></div>' +
       '<div><dt>Region</dt><dd>' + esc(ad.region || '\u2014') + '</dd></div>' +
       '<div><dt>Postal code</dt><dd>' + esc(ad.zip || '\u2014') + '</dd></div>' +
-      '</div>');
+      '</dl>');
 
-    h += block('Emergency contact', "<div class='pt-kv'>" +
+    h += block('Emergency contact', "<dl class='pt-kv'>" +
       '<div><dt>Name</dt><dd>' + esc(em.name || '\u2014') + '</dd></div>' +
       '<div><dt>Relationship</dt><dd>' + esc(em.relation || '\u2014') + '</dd></div>' +
       '<div><dt>Mobile</dt><dd>' + esc(em.mobile || '\u2014') + '</dd></div>' +
-      '</div>');
+      '</dl>');
 
-    h += block('Coverage', "<div class='pt-kv'>" +
+    h += block('Coverage', "<dl class='pt-kv'>" +
       '<div><dt>PhilHealth number</dt><dd>' + esc(ph.no || '\u2014') + '</dd></div>' +
       '<div><dt>Membership category</dt><dd>' + esc(ph.category || '\u2014') + '</dd></div>' +
       '<div><dt>Eligibility</dt><dd>' + statusBadge(ph.eligibility || 'Not checked') + '</dd></div>' +
       '<div><dt>Dependents</dt><dd>' + esc(ph.dependents != null ? ph.dependents : '\u2014') + '</dd></div>' +
       '<div><dt>HMO provider</dt><dd>' + esc(hm.provider || 'None') + '</dd></div>' +
       '<div><dt>HMO status</dt><dd>' + statusBadge(hm.status || 'None') + '</dd></div>' +
-      '</div>');
+      '</dl>');
 
     var deps = ctx.all.filter(function (s) { return s.via === 'guardian'; });
     if (deps.length) {
@@ -457,7 +459,7 @@
     // The patient can see the request after they send it. Before this, the screen said "recorded for
     // staff review" and gave no way to tell whether anything happened.
     var mine = HIS.requests.forPatient(p.id);
-    h += block('Your requests', mine.length ? "<table class='pt-tbl'><thead><tr><th>Request</th><th>Sent</th><th>Status</th><th>Handled by</th></tr></thead><tbody>" +
+    h += block('Your requests', mine.length ? "<table class='pt-tbl' tabindex='0'><thead><tr><th>Request</th><th>Sent</th><th>Status</th><th>Handled by</th></tr></thead><tbody>" +
       mine.map(function (r) {
         return '<tr><td><b>' + esc(r.field) + '</b><div class="pt-cell-sub">' + esc(r.text) + '</div></td>' +
           '<td>' + esc(manilaDate(r.at)) + '</td><td>' + reqBadge(r.status) + '</td>' +
@@ -507,21 +509,23 @@
       if (!b) return null;
       head('STATEMENT OF ACCOUNT - ' + b.id);
       rows.push(['Invoice date: ' + b.date + '   Department: ' + b.dept, 9, 18]);
-      rows.push(['', 9, 6]);
+      rows.push(['TOTAL AMOUNT DUE: PHP ' + Math.max(0, HIS.ledger.balanceOf(b)).toLocaleString('en-PH', {minimumFractionDigits:2,maximumFractionDigits:2}), 18, 30]);
+      rows.push(['After payments, coverage and discounts', 9, 18]);
       (b.items || []).forEach(function (r) {
         rows.push([String(r[0]).slice(0, 62), 9, 13]);
-        rows.push(['    ' + r[1] + ' x ' + Number(r[2]).toLocaleString('en-PH') + ' = PHP ' + Number(r[3]).toLocaleString('en-PH'), 9, 13]);
+        rows.push(['    ' + r[1] + ' x ' + Number(r[2]).toLocaleString('en-PH') + ' = PHP ' + amount(r[3]), 9, 13]);
       });
       if (!(b.items || []).length) rows.push(['Summary charges - no itemised lines recorded', 9, 13]);
       rows.push(['', 9, 8]);
-      rows.push(['TOTAL: PHP ' + Number(HIS.ledger.invoiceAmount(b)).toLocaleString('en-PH'), 10, 15]);
-      rows.push(['PAID: PHP ' + HIS.ledger.paidOf(b).toLocaleString('en-PH'), 10, 15]);
-      rows.push(['BALANCE: PHP ' + HIS.ledger.balanceOf(b).toLocaleString('en-PH'), 10, 18]);
+      rows.push(['TOTAL CHARGES: PHP ' + amount(HIS.ledger.invoiceAmount(b)), 10, 15]);
+      rows.push(['LESS COVERAGE / DISCOUNTS: PHP ' + amount(HIS.ledger.coveredOf(b)), 10, 15]);
+      rows.push(['LESS PAYMENTS: PHP ' + amount(HIS.ledger.paidOf(b)), 10, 15]);
+      rows.push(['BALANCE: PHP ' + amount(HIS.ledger.balanceOf(b)), 10, 18]);
       rows.push(['', 9, 10]);
       rows.push(['Transactions', 10, 15]);
       HIS.ledger.forInvoice(b.id).forEach(function (t) {
         rows.push([t.id + '  ' + manilaDate(t.at, true) + '  ' + t.method + '  PHP ' +
-          HIS.ledger.toPesos(t.amount).toLocaleString('en-PH') + '  ' + t.status, 9, 13]);
+          amount(HIS.ledger.toPesos(t.amount)) + '  ' + t.status, 9, 13]);
       });
       return { rows: rows, name: 'statement_' + b.id + '.pdf' };
     }
@@ -529,14 +533,14 @@
     if (id.indexOf('receipt:') === 0) {
       var tid = id.split(':')[1];
       var t = HIS.ledger.all().filter(function (x) { return x.id === tid; })[0];
-      if (!t) return null;
-      head('OFFICIAL RECEIPT - ' + t.id);
+      if (!t || t.kind !== 'payment' || t.status !== 'posted') return null;
+      head('PAYMENT RECEIPT - ' + t.id);
       rows.push(['Invoice: ' + t.invoiceId, 10, 15]);
       rows.push(['Date: ' + manilaDate(t.at, true), 10, 15]);
       rows.push(['Method: ' + t.method, 10, 15]);
       rows.push(['Reference: ' + (t.reference || '-'), 10, 15]);
       rows.push(['', 9, 8]);
-      rows.push(['AMOUNT RECEIVED: PHP ' + HIS.ledger.toPesos(t.amount).toLocaleString('en-PH'), 12, 20]);
+      rows.push(['AMOUNT RECEIVED: PHP ' + amount(HIS.ledger.toPesos(t.amount)), 12, 20]);
       rows.push(['Received by: ' + (t.cashier || '-'), 10, 15]);
       rows.push(['Status: ' + t.status + (t.status === 'pending' ? ' (electronic - not yet confirmed)' : ''), 9, 18]);
       rows.push(['', 9, 10]);
@@ -589,7 +593,7 @@
         'Until then the portal has nothing it may show you — a blank record would be worse than saying so.</span></div>' +
         "<button class='pt-btn' type='button' id='pt-nolink-out'>Sign out</button>";
       var out = $('#pt-nolink-out');
-      if (out) out.onclick = function () { HIS.auth.signOut(); location.hash = '#signin'; };
+      if (out) out.onclick = function () { if (HIS.auth.signOut().ok === false) return; location.hash = '#signin'; };
       return;
     }
 
@@ -598,7 +602,11 @@
     $('#pt-pid').textContent = ctx.patient.id + (ctx.via === 'guardian' ? ' \u00b7 ' + ctx.link.relationship : '');
     $('#pt-av').textContent = initials(ctx.patient.name);
 
-    $$('.pt-nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.nav === id); });
+    $$('.pt-sidenav a[data-nav]').forEach(function (a) {
+      var active = a.dataset.nav === id;
+      a.classList.toggle('on', active);
+      if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
 
     var fn = R[id] || R.home;
     $('#pt-stage').innerHTML = fn({ patient: ctx.patient, via: ctx.via, link: ctx.link, all: subjects(), ui: UI });
@@ -694,6 +702,40 @@
   }
   function digits(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
 
+  // Revalidate the public signup form at every account-creation boundary. The duplicate-link prompt
+  // can remain open while a visitor edits the form, so an earlier submit is never sufficient.
+  function validateSignUp(form, candidate) {
+    var f = new FormData(form);
+    var data = {
+      email: String(f.get('email') || '').trim().toLowerCase(),
+      password: String(f.get('password') || ''),
+      first: String(f.get('first') || '').trim(),
+      middle: String(f.get('middle') || '').trim(),
+      last: String(f.get('last') || '').trim(),
+      suffix: String(f.get('suffix') || '').trim(),
+      dob: String(f.get('dob') || ''),
+      mobile: String(f.get('mobile') || '').trim()
+    };
+    if (!data.first || !data.last) return { ok: false, error: 'Enter your first and last name.' };
+    if (!EMAIL.test(data.email)) return { ok: false, error: 'Enter a valid email address.' };
+    if (!data.dob) return { ok: false, error: 'Enter your date of birth.' };
+    if (!data.mobile) return { ok: false, error: 'Enter a mobile number — the front desk uses it to reach you.' };
+    if (!strong(data.password)) return { ok: false, error: 'Use at least 12 characters, including letters and numbers.' };
+    if (!$('#pt-privacy').checked || !$('#pt-terms').checked) return { ok: false, error: 'Accept the Privacy Notice and Terms of Use to continue.' };
+    if (HIS.accounts.exists(data.email)) return { ok: false, error: 'An account with that email already exists. Sign in instead.' };
+    var matched = null;
+    if (candidate) {
+      var fullName = [data.first, data.middle, data.last, data.suffix].filter(Boolean).join(' ');
+      var matches = HIS.registry.duplicates({ last: data.last, dob: data.dob, mobile: data.mobile, name: fullName }).probable;
+      if (!matches.some(function (p) { return p.id === candidate.id; })) {
+        return { ok: false, error: 'The patient record match changed. Submit the form again to refresh it before linking.' };
+      }
+      matched = HIS.registry.byId(candidate.id);
+      if (!matched) return { ok: false, error: 'The patient record match changed. Submit the form again to refresh it before linking.' };
+    }
+    return { ok: true, form: f, data: data, candidate: matched };
+  }
+
   // PRIVACY: this page is public. Printing the name, the patient ID or even the last four digits of
   // the mobile would let anyone who knows a surname and a birthday confirm that a person is a
   // patient here — and would show an existing patient's details to whoever is filling in the form.
@@ -711,8 +753,10 @@
   function linkDuplicate() {
     var p = DUP.patient;
     if (!p) return;
-    var f = new FormData($('#pt-signup'));
-    var mobile = String(f.get('mobile') || '');
+    var checked = validateSignUp($('#pt-signup'), p);
+    if (!checked.ok) { say(checked.error, 'bad'); return; }
+    p = checked.candidate;
+    var mobile = checked.data.mobile;
     if (digits(p.mobile) && digits(p.mobile) !== digits(mobile)) {
       say('The mobile number you entered does not match the one on that record. Registration has to ' +
         'verify you in person before it can be linked — bring a photo ID to the front desk.', 'bad');
@@ -725,24 +769,34 @@
     finishSignUp(p, true);
   }
 
-  function finishSignUp(patient, linked) {
+  function finishSignUp(patient, linked, registration, duplicate) {
     var f = new FormData($('#pt-signup'));
     var email = String(f.get('email') || '').trim().toLowerCase();
     var pw = String(f.get('password') || '');
+    var created = HIS.store.transaction(function () {
+    if (registration) {
+      var made = HIS.registry.create(registration);
+      if (!made.ok) return made;
+      patient = made.patient;
+    }
     var acct = HIS.accounts.create({
       email: email, name: patient.name, role: 'patient', dept: 'Patient', title: 'Patient',
       patientId: patient.id, password: pw
     });
-    if (!acct.ok) { say(acct.error, 'bad'); return; }
+    if (!acct.ok) return acct;
 
     A.append({
       who: patient.name, role: 'Patient',
       what: 'Portal account created \u2014 ' + email + (linked ? ' linked to ' + patient.id : ' with new record ' + patient.id),
       entity: 'patient:' + patient.id, before: null, after: 'active'
     });
+    if (duplicate) A.append({ who: patient.name, role: 'Patient', what: 'Self-registered while a possible duplicate exists — ' + duplicate.id + ' (' + duplicate.name + ', born ' + duplicate.dob + '); registration to review', entity: 'patient:' + patient.id, before: null, after: 'needs review' });
+    return { ok: true };
+    });
+    if (!created.ok) { say(created.error, 'bad'); return; }
 
     var r = HIS.auth.attempt(email, pw, true);
-    if (!r.ok) { say(r.message, 'bad'); return; }
+    if (!r.ok) { say('Your account was created, but sign-in could not be completed. ' + r.message + ' Sign in again when storage is available.', 'bad'); return; }
     setSubject(patient.id);
     $('#pt-signup').reset();
     DUP = { patient: null, ack: false };
@@ -752,25 +806,11 @@
 
   function signUp(form) {
     say('');
-    var f = new FormData(form);
-    var email = String(f.get('email') || '').trim().toLowerCase();
-    var pw = String(f.get('password') || '');
-    var first = String(f.get('first') || '').trim();
-    var middle = String(f.get('middle') || '').trim();
-    var last = String(f.get('last') || '').trim();
-    var suffix = String(f.get('suffix') || '').trim();
-    var dob = String(f.get('dob') || '');
-    var mobile = String(f.get('mobile') || '').trim();
-
-    if (!first || !last) { say('Enter your first and last name.'); return; }
-    if (!EMAIL.test(email)) { say('Enter a valid email address.'); return; }
-    if (!dob) { say('Enter your date of birth.'); return; }
-    if (!mobile) { say('Enter a mobile number — the front desk uses it to reach you.'); return; }
-    if (!strong(pw)) { say('Use at least 12 characters, including letters and numbers.'); return; }
-    if (!$('#pt-privacy').checked || !$('#pt-terms').checked) {
-      say('Accept the Privacy Notice and Terms of Use to continue.'); return;
-    }
-    if (HIS.accounts.exists(email)) { say('An account with that email already exists. Sign in instead.'); return; }
+    var checked = validateSignUp(form);
+    if (!checked.ok) { say(checked.error); return; }
+    var f = checked.form, data = checked.data;
+    var email = data.email, first = data.first, middle = data.middle, last = data.last;
+    var suffix = data.suffix, dob = data.dob, mobile = data.mobile;
 
     var hasId = $('#pt-hasid').checked;
     var patientId = String(f.get('pid') || '').trim().toUpperCase();
@@ -798,7 +838,7 @@
     var dup = HIS.registry.duplicates({ last: last, dob: dob, mobile: mobile, name: [first, middle, last, suffix].filter(Boolean).join(' ') });
     if (dup.probable.length && !DUP.ack) { offerLink(dup.probable[0]); return; }
 
-    var made = HIS.registry.create({
+    var registration = {
       first: first, middle: middle, last: last,
       name: [first, middle, last, suffix].filter(Boolean).join(' '),
       dob: dob, mobile: mobile, email: email, type: 'Outpatient', status: 'Waiting',
@@ -807,19 +847,8 @@
       // namesake is already on file.
       attention: !!dup.probable.length,
       createdBy: 'Patient self-registration'
-    });
-    if (!made.ok) { say(made.error); return; }
-    patient = made.patient;
-
-    if (dup.probable.length) {
-      A.append({
-        who: patient.name, role: 'Patient',
-        what: 'Self-registered while a possible duplicate exists \u2014 ' + dup.probable[0].id + ' (' +
-          dup.probable[0].name + ', born ' + dup.probable[0].dob + '); registration to review',
-        entity: 'patient:' + patient.id, before: null, after: 'needs review'
-      });
-    }
-    finishSignUp(patient, false);
+    };
+    finishSignUp(null, false, registration, dup.probable[0]);
   }
 
   // ---- recovery -------------------------------------------------------------------------------
@@ -870,11 +899,16 @@
     try {
       var legacy = HIS.store.get('mh_profile_requests', []);
       if (Array.isArray(legacy) && legacy.length) {
-        legacy.forEach(function (r) {
-          if (!r || !r.patientId) return;
-          HIS.requests.create({ patientId: r.patientId, accountId: r.accountId, text: (r.text || '') + ' (migrated request)' });
+        HIS.store.transaction(function () {
+          for (var i = 0; i < legacy.length; i++) {
+            var r = legacy[i];
+            if (!r || !r.patientId) continue;
+            var migrated = HIS.requests.create({ patientId: r.patientId, accountId: r.accountId, text: (r.text || '') + ' (migrated request)' });
+            if (!migrated.ok) return migrated;
+          }
+          HIS.store.remove('mh_profile_requests');
+          return { ok: true };
         });
-        HIS.store.remove('mh_profile_requests');
       }
     } catch (e) { /* nothing to migrate */ }
 
@@ -943,10 +977,20 @@
 
     var out = $('#pt-signout');
     if (out) out.onclick = function () {
-      HIS.auth.signOut();
+      if (HIS.auth.signOut().ok === false) return;
       try { sessionStorage.removeItem(SUBJECT); } catch (e) { /* private mode */ }
       location.hash = '#signin';
       if (form) form.reset();
+    };
+
+    var skip = $('.pt-skip');
+    if (skip) skip.onclick = function (e) {
+      e.preventDefault();
+      var view = document.querySelector('.pt-view.on');
+      var target = view && view.querySelector('[data-main-content]');
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
     };
 
     window.addEventListener('hashchange', paint);

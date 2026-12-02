@@ -1,13 +1,14 @@
 // Function sweep — every callable, called defensively.
-// The page suites prove the screens work; this one walks the whole API surface (330 callables across
-// 27 namespaces) and calls each with no arguments, null, {}, a junk record and junk primitives. It
-// fails on any function that throws where the app's convention is to return {ok:false}, and on any
-// call that corrupts the ledger, charge, stock or bed invariants.
+// The page suites prove the screens work; this one discovers exposed callable properties across the
+// application namespaces and probes each with missing, null, empty, malformed and primitive inputs.
+// Promise rejections are awaited so expected callback-contract failures are recorded instead of
+// escaping as unhandled browser page errors. The sweep also guards ledger, charge, stock and bed invariants.
 //
 // Intentional throws (internal contracts, never reachable with missing data from the UI):
 //   kit.dropdown / kit.row            DOM builders; every call site passes options/cells
 //   store.update(key, fallback, fn)   the third argument is a callback by contract
 //   attendancePeriod.classify(s, …)   needs the shift settings of an approved period
+//   employees.monthly*Allowance(e)   employee-record readers; payroll compute rejects a missing employee
 //
 // Run: PW=<playwright-core> node scripts/function-check.mjs
 import http from 'node:http';
@@ -127,7 +128,7 @@ for (const ns of Object.keys(inventory)) {
     for (const [label, argFn] of ARGS) {
       if (!(await ensurePage(pg))) break;
       const before = await page.evaluate(() => JSON.stringify(HIS.store.snapshot()).length);
-      const res = await page.evaluate(([n, f, which]) => {
+      const res = await page.evaluate(async ([n, f, which]) => {
         const ARG = {
           'no args': () => [],
           'null': () => [null],
@@ -136,7 +137,7 @@ for (const ns of Object.keys(inventory)) {
           'junk primitives': () => ['nonsense', -1, NaN]
         }[which];
         try {
-          const out = window.HIS[n][f].apply(window.HIS[n], ARG());
+          const out = await window.HIS[n][f].apply(window.HIS[n], ARG());
           let type = out === null ? 'null' : (Array.isArray(out) ? 'array' : typeof out);
           return { ok: true, type, threw: false, sample: (() => { try { return JSON.stringify(out).slice(0, 60); } catch (e) { return 'circular'; } })() };
         } catch (e) {
@@ -156,13 +157,19 @@ for (const ns of Object.keys(inventory)) {
 }
 await page.evaluate(() => {}).catch(() => null);
 
-const INTENTIONAL = /^(kit\.(dropdown|row)|store\.(update|remove)|attendancePeriod\.classify)$/;
+const INTENTIONAL = /^(kit\.(dropdown|row)|store\.(update|remove|exclusive)|attendancePeriod\.classify)$/;
 
 // Record readers: each takes a record (or a list) the app already owns, by contract. Handing them
 // `undefined` is a programming error, not a user action, so they throw — but every one of them is
 // exercised below with a real record to prove the contract holds. The list is explicit so a new
 // function that starts throwing shows up as a failure instead of hiding in the noise.
 const RECORD_READERS = {
+  // EMP-001's synthetic contract is 6000 taxable + 2000 non-taxable. These literal
+  // totals check the real record readers rather than treating a no-argument call as a UI path.
+  'employees.monthlyAllowance': '(() => { const value = HIS.employees.monthlyAllowance(HIS.employees.byId("EMP-001")); if (value !== 8000) throw new Error("Expected 8000 total allowance, got " + value); return value; })()',
+  'employees.monthlyTaxableAllowance': '(() => { const value = HIS.employees.monthlyTaxableAllowance(HIS.employees.byId("EMP-001")); if (value !== 6000) throw new Error("Expected 6000 taxable allowance, got " + value); return value; })()',
+  'employees.monthlyNonTaxableAllowance': '(() => { const value = HIS.employees.monthlyNonTaxableAllowance(HIS.employees.byId("EMP-001")); if (value !== 2000) throw new Error("Expected 2000 non-taxable allowance, got " + value); return value; })()',
+  'info.workQueue': 'HIS.info.workQueue([{status: \"Ordered\", priority: \"STAT\", orderedAt: \"2026-08-31T09:00:00+08:00\"}], [\"Cancelled\"], true)',
   'ledger.pendingOf': 'HIS.ledger.pendingOf(HIS.billing.bills[0])',
   'ledger.settled': 'HIS.ledger.settled(HIS.ledger.all())',
   'lab.cancelPolicy': 'HIS.lab.cancelPolicy(HIS.lab.all()[0])',
@@ -207,6 +214,7 @@ for (const fn of Object.keys(RECORD_READERS)) {
     : ['pharmacy'].includes(ns) ? 'pharmacy.html'
     : ['claims'].includes(ns) ? 'claims.html'
     : ['payrollCalc', 'payrollRuns', 'wageFloor'].includes(ns) ? 'payroll.html'
+    : ns === 'employees' ? 'personnel.html'
     : 'dashboard.html';
   await page.goto(B + '/' + page4, { waitUntil: 'load' }).catch(() => null);
   await page.waitForTimeout(150);
@@ -216,8 +224,8 @@ for (const fn of Object.keys(RECORD_READERS)) {
     await page.goto(B + '/' + page4, { waitUntil: 'load' }).catch(() => null);
     await page.waitForTimeout(150);
   }
-  const r = await page.evaluate(expr => {
-    try { const v = eval(expr); return { ok: true, type: typeof v }; }
+  const r = await page.evaluate(async expr => {
+    try { const v = await eval(expr); return { ok: true, type: typeof v }; }
     catch (e) { return { ok: false, error: String(e.message).slice(0, 80) }; }
   }, RECORD_READERS[fn]).catch(e => ({ ok: false, error: 'HARNESS ' + e.message.slice(0, 60) }));
   if (!r.ok) readerFailures.push(fn + ': ' + r.error);

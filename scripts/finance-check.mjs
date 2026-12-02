@@ -168,9 +168,10 @@ async function session(email, pagePath) {
     totals: HIS.ledger.totals(),
     stats: [...document.querySelectorAll('.bl-stat .n')].map(e => e.textContent.trim())
   }));
-  ok('Billing KPI strip uses the same billed figure', bill.stats[0] === fmt(rep.totals.billed), bill.stats[0] + ' vs ' + fmt(rep.totals.billed));
-  ok('Billing KPI strip uses the same collected figure', bill.stats[1] === fmt(rep.totals.collected), bill.stats[1] + ' vs ' + fmt(rep.totals.collected));
-  ok('Billing KPI strip uses the same outstanding figure', bill.stats[2] === fmt(rep.totals.outstanding), bill.stats[2] + ' vs ' + fmt(rep.totals.outstanding));
+  const numericAmount = text => Number(text.replace(/[^\d.-]/g, ''));
+  ok('Billing KPI strip uses the same billed figure', numericAmount(bill.stats[0]) === rep.totals.billed, bill.stats[0]);
+  ok('Billing KPI strip uses the same collected figure', numericAmount(bill.stats[1]) === rep.totals.collected, bill.stats[1]);
+  ok('Billing KPI strip uses the same outstanding figure', numericAmount(bill.stats[2]) === rep.totals.outstanding, bill.stats[2]);
   await ctx.close();
 }
 

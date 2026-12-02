@@ -194,7 +194,8 @@
     return Object.assign({}, p, { first: p.first || p.name.split(' ')[0], last: p.last || p.name.split(' ').slice(-1)[0],
       dob: isoDay(p.dob || d.dob), sex: p.sex || d.gender || '', mobile: p.mobile || d.phone || '', email: p.email || d.email || '',
       civil: d.civil || '', bloodType: d.blood || '', allergies: d.conditions || 'None recorded',
-      address: { street: d.street || '', city: d.city || '', province: d.province || '', zip: d.zip || '' },
+      address: { street: d.street || '', barangay: d.barangay || '', city: d.city || '', province: d.province || '', zip: d.zip || '' },
+      seniorPwdId: p.seniorPwdId || d.seniorPwdId || '',
       emergency: { name: [em.first, em.last].filter(Boolean).join(' '), relation: em.relationship || '', mobile: em.phone || '' },
       philhealth: { no: ins.philhealth || '', category: ins.memberType || '' }, hmo: { provider: ins.hmo || null, memberId: ins.policy || '', coverage: 0 },
       ward: d.ward || null, bed: d.bed || null, admittedAt: d.admitted || null });
@@ -566,7 +567,7 @@
   queue(HIS.treatment && HIS.treatment.plans, function (p) { return { id: p.id, name: p.name, ini: p.name.slice(0, 1), sub: 'New treatment plan', dept: p.dept || 'General Medicine', type: p.type, sex: p.sex || 'Not recorded', age: p.age, f: {
     pdx: 'Not recorded', started: 'Not started', goal: 'Not recorded', duration: 'Not recorded', meds: 'None recorded', procs: 'None scheduled', monitoring: 'Not recorded', review: 'Not scheduled', allergies: p.allergies || 'None recorded', severity: 'Not recorded', bp: 'Not recorded', hr: 'Not recorded', temp: 'Not recorded', spo2: 'Not recorded', attending: p.doctor || 'Not assigned', department: p.dept || 'General Medicine', care: p.type || 'Outpatient', next: 'Review patient' } }; });
   queue(HIS.nursing && HIS.nursing.pts, function (p) { return { id: p.id, name: p.name, ini: p.name.slice(0, 1), wk: p.ward || 'Unassigned', ward: p.ward || 'Unassigned', bed: p.bed || 'Not assigned', next: 'Not scheduled' }; }, true);
-  ["create","register","update"].forEach(function (name) {
+  ["create","register","update","linkAccount"].forEach(function (name) {
     if (HIS.registry[name]) HIS.registry[name] = HIS.store.atomic(HIS.registry[name]);
   });
 

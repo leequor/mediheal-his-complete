@@ -112,4 +112,5 @@
     all: all, open: open, byId: byId, forPatient: forPatient,
     create: create, close: close, stats: stats
   };
+  ['create', 'close'].forEach(function (name) { HIS.requests[name] = HIS.store.atomic(HIS.requests[name]); });
 })();

@@ -11,7 +11,7 @@
 /* patient header card (Figma 459:699) */
 .pf-head>*{position:absolute}
 .pf-av{left:25.885px;top:22.129px;width:50.1px;height:50.1px;border-radius:50%;background:#1c6d9c;color:#fff;display:grid;place-items:center;font:700 16.7px/22.545px var(--font-inter)}
-.pf-name{left:90.598px;top:21.711px;margin:0;font:700 17.744px/23.422px var(--font-inter);color:#1c2b30;white-space:nowrap}
+.pf-name{left:90.598px;top:21.711px;max-width:calc(100% - 116px);margin:0;overflow:hidden;text-overflow:ellipsis;font:700 17.744px/23.422px var(--font-inter);color:#1c2b30;white-space:nowrap}
 .pf-tags{left:90.598px;top:51.351px;height:21.293px;display:flex;gap:8.35px;align-items:flex-start}
 .pf-tag{display:block;height:21.293px;padding:0 9.394px;border-radius:6.2625px;font:700 11.481px/21.293px var(--font-inter);white-space:nowrap}
 .pf-meta{flex:0 1 auto;min-width:0;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2.297px;font:400 12.525px/16.658px var(--font-inter);color:#6f8890}

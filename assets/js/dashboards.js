@@ -26,7 +26,7 @@
 
   // M7: one money chain. Every dashboard figure comes from the ledger, like Billing and Reports.
   function paidOf(b) { return HIS.ledger.paidOf(b); }
-  function money(n) { return '\u20b1' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 0 }); }
+  function money(n) { return HIS.format.money(n); }
   function count(list, fn) { return list.filter(fn).length; }
   function ptName(id) {
     var p = window.HIS.registry && HIS.registry.byId ? HIS.registry.byId(id) : null;
@@ -35,52 +35,38 @@
   function first(name) { return String(name || '').replace(/^(Dr|Atty)\.\s*/i, '').split(' ')[0] || name; }
 
   // ---- renderers ----------------------------------------------------------
-  // Table panel: the exact .dhead/.dr structure the Figma frame uses.
+  // Shared flow layout: every status owns a cell, so it cannot cover the person's name.
   function tablePanel(cfg) {
-    var head = cfg.cols.map(function (c) {
-      return "<span style='left:" + c.left + "px;width:" + (c.w || 85) + "px'>" + esc(c.t) + '</span>';
-    }).join('');
+    var headers = cfg.cols.map(function (c) { return "<span role='columnheader'>" + esc(c.t) + '</span>'; }).join('');
     var rows = cfg.rows.map(function (r) {
       var cells = r.cells.map(function (cell, i) {
-        var col = cfg.cols[i];
-        var next = cfg.cols[i + 1] ? cfg.cols[i + 1].left : 827;
-        var max = Math.max(60, next - col.left - 10);
-        // First column is the name/meta block; any other array cell is [label, kind] -> badge.
-        if (i === 0) return "<div class='who dc-who' style='width:" + Math.min(col.w || 100, max) + "px'><b>" + esc(cell[0]) + '</b><small>' + esc(cell[1] || '') + '</small></div>';
-        if (Array.isArray(cell)) return "<span class='badge dc-badge " + (cell[1] || 'off') + "' style='left:" + col.left + "px;max-width:" + max + "px'>" + esc(cell[0]) + '</span>';
-        return "<span class='c dc-clamp' style='left:" + col.left + 'px;max-width:' + max + "px'>" + esc(cell) + '</span>';
+        var label = esc(cfg.cols[i].t), content;
+        if (i === 0) content = "<div class='who dc-who'><b>" + esc(cell[0]) + '</b><small>' + esc(cell[1] || '') + '</small>' + (r.prio ? "<span class='prio'>" + esc(r.prio) + ' \u00b7 priority</span>' : '') + '</div>';
+        else if (Array.isArray(cell)) content = "<span class='badge dc-badge " + (cell[1] || 'off') + "'>" + esc(cell[0]) + '</span>';
+        else content = "<span class='c'>" + esc(cell) + '</span>';
+        return "<div class='dc-cell' role='cell' data-label='" + label + "'>" + content + '</div>';
       }).join('');
-      return "<div class='dr'>" + cells + '</div>';
+      return "<div class='dr dc-row' role='row'>" + cells + '</div>';
     }).join('');
-    var empty = cfg.rows.length ? '' : "<div class='dr'><div class='who'><b>Nothing to show</b><small>" + esc(cfg.empty || 'No records yet') + '</small></div></div>';
-    return "<section class='card-lg' style='left:38px;top:405px;width:873px;min-height:627px;padding-top:163px;padding-bottom:20px'>" +
-      "<h2 class='card-h' style='left:23px;top:20px'>" + esc(cfg.title) + '</h2>' +
-      "<p class='card-sub' style='left:23px;top:62px'>" + esc(cfg.sub) + '</p>' +
-      "<div class='dhead'>" + head + '</div>' + rows + empty + '</section>';
+    return "<section class='card-lg dc-table' style='--dc-cols:minmax(0,1.7fr) repeat(" + (cfg.cols.length - 1) + ",minmax(0,1fr))'>" +
+      "<header class='dc-panel-head'><h2 class='card-h'>" + esc(cfg.title) + "</h2><p class='card-sub'>" + esc(cfg.sub) + '</p></header>' +
+      (rows ? "<div role='table' aria-label='" + esc(cfg.title) + "'><div class='dhead dc-head' role='row'>" + headers + "</div><div role='rowgroup'>" + rows + '</div></div>' : "<p class='dc-empty'>" + esc(cfg.empty || 'No records yet') + '</p>') + '</section>';
   }
 
-  // Feed panel: the Figma timeline (.tl/.dot/.si) with an optional status badge.
   function feedPanel(cfg) {
-    var items = cfg.items.map(function (it, i) {
-      var top = 129 + i * 104;
-      return "<i class='dot' style='top:" + (top + 4) + "px'></i>" +
-        "<div class='si' style='top:" + top + "px'><div class='t'>" + esc(it.time) + '</div><b>' + esc(it.title) + '</b>' +
-        (it.line1 ? '<small>' + esc(it.line1) + '</small>' : '') +
-        (it.line2 ? '<small>' + esc(it.line2) + '</small>' : '') + '</div>' +
-        (it.status ? "<span class='badge sched-badge " + (it.kind || 'off') + "' style='left:" + (it.status.length > 8 ? 276 : 283) + 'px;top:' + (top + 9) + "px'>" + esc(it.status) + '</span>' : '');
+    var items = cfg.items.map(function (it) {
+      return "<li class='dc-event'><div class='si'><div class='t'>" + esc(it.time) + '</div><b>' + esc(it.title) + '</b>' +
+        (it.line1 ? '<small>' + esc(it.line1) + '</small>' : '') + (it.line2 ? '<small>' + esc(it.line2) + '</small>' : '') + (it.prio ? "<span class='prio'>" + esc(it.prio) + ' \u00b7 priority</span>' : '') + '</div>' +
+        (it.status ? "<span class='badge " + (it.kind || 'off') + "'>" + esc(it.status) + '</span>' : '') + '</li>';
     }).join('');
-    var empty = cfg.items.length ? '' : "<div class='dc-empty'>" + esc(cfg.empty || '') + '</div>';
-    return "<section class='card-lg' style='left:991px;top:405px;width:424px;min-height:562px'>" +
-      "<h2 class='card-h' style='left:22px;top:20px'>" + esc(cfg.title) + '</h2>' +
-      "<p class='card-sub' style='left:22px;top:62px'>" + esc(cfg.sub) + '</p>' +
-      "<div class='sched-ic'><span>" + svg(cfg.icon || 'calendar-check', 24) + '</span></div>' +
-      (cfg.items.length ? "<i class='tl'></i>" : '') + items + empty + '</section>';
+    return "<section class='card-lg dc-feed'><header class='dc-panel-head'><h2 class='card-h'>" + esc(cfg.title) +
+      "</h2><p class='card-sub'>" + esc(cfg.sub) + '</p></header>' + (items ? "<ol class='dc-events'>" + items + '</ol>' : "<p class='dc-empty'>" + esc(cfg.empty || 'No activity yet') + '</p>') + '</section>';
   }
 
   function kpiCards(list) {
-    return list.slice(0, 4).map(function (k, i) {
-      return "<div class='kpi' style='left:" + (24 + 355 * i) + "px;top:195px'><div class='ic'>" + svg(k.icon, 36) + '</div>' +
-        "<div class='tx'><div class='l'>" + esc(k.label) + "</div><div class='v'>" + esc(k.value) + "</div><div class='d'>" + esc(k.delta) + '</div></div></div>';
+    return list.slice(0, 4).map(function (k) {
+      return "<div class='kpi'><div class='ic'>" + svg(k.icon, 24) + "</div><div class='tx'><div class='l'>" + esc(k.label) +
+        "</div><div class='v'>" + esc(k.value) + "</div><div class='d'>" + esc(k.delta) + '</div></div></div>';
     }).join('');
   }
 
@@ -88,9 +74,31 @@
   // `greet` is the greeting line; `kpis` four cards; `table` the 873px panel; `feed` the 424px panel.
   function build(role, person) {
     var P = patients(), A = appts(), B = bills(), E = emps(), S = staff(), N = nurses(), T = plans();
-    var billed = B.reduce(function (s, b) { return s + b.amount; }, 0);
+    if (role === 'cashier') {
+      var daily = HIS.ledger.cashierDailySummary((HIS.auth.account() || {}).id);
+      return {
+        greet: 'Cashier desk',
+        kpis: [
+          { label: 'My collections today', value: money(daily.collected), delta: daily.day + ' · Asia/Manila', icon: 'peso' },
+          { label: 'My refunds today', value: money(daily.refunded), delta: daily.refunds + ' posted refund(s)', icon: 'receipt' },
+          { label: 'My posted payments', value: String(daily.payments), delta: 'Today only · pending excluded', icon: 'check-circle' }
+        ],
+        table: {
+          title: 'My posted activity today', sub: 'Payments and refunds shown separately. Legacy name-only rows are unattributed.',
+          cols: [{ t: 'INVOICE' }, { t: 'KIND' }, { t: 'METHOD' }, { t: 'AMOUNT' }],
+          rows: daily.transactions.slice().sort(function (a, b) { return new Date(b.confirmedAt || b.at) - new Date(a.confirmedAt || a.at); }).slice(0, 6).map(function (t) {
+            return { cells: [[t.invoiceId, t.reference], t.kind === 'refund' ? 'Refund' : 'Payment', t.method, money(HIS.ledger.toPesos(t.amount))] };
+          }), empty: 'No payments or refunds posted to your account today.'
+        },
+        feed: { title: 'Payment desk', sub: 'Client-side role simulation', items: [
+          { time: 'Invoice lookup', title: 'Find the patient and invoice', line1: 'Search, record a payment, check a provider reference or download a receipt in Billing.' },
+          { time: 'Finance hand-off', title: 'Coverage, corrections and refunds', line1: 'Refer these actions to Billing & Finance.' }
+        ] }, action: { href: 'billing.html', label: 'Find invoice / record payment' }
+      };
+    }
+    var billed = B.reduce(function (s, b) { return s + HIS.ledger.invoiceAmount(b); }, 0);
     var collected = B.reduce(function (s, b) { return s + paidOf(b); }, 0);
-    var outstanding = billed - collected;
+    var outstanding = B.reduce(function (s, b) { return s + Math.max(0, HIS.ledger.balanceOf(b)); }, 0);
     var balOf = function (b) { return HIS.ledger.balanceOf(b); };
     var openBills = B.filter(function (b) { return balOf(b) > 0.005; });
     var inpatients = count(P, function (p) { return p.type === 'Inpatient'; });
@@ -139,17 +147,17 @@
             { label: 'Awaiting admission', value: String(waiting), delta: 'Bed or clearance pending', icon: 'clock' }
           ],
           table: {
-            title: 'Recent registrations', sub: 'Newest patient records created at the desk',
+            title: 'Recent registrations', sub: 'Six recent records · open the registry to search all patients',
             cols: [{ t: 'PATIENT', left: 20, w: 130 }, { t: 'TYPE', left: 151, w: 85 }, { t: 'DEPARTMENT', left: 283, w: 125 }, { t: 'DOCTOR', left: 440, w: 85 }, { t: 'TIME', left: 591, w: 85 }, { t: 'STATUS', left: 712, w: 85 }],
-            rows: P.map(function (p) {
-              return { cells: [[p.name, p.id + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs')], [p.type, HIS.statusClass[p.type]], p.dept, p.doctor, (String(p.registered || '').split('\u00b7')[1] || '').trim(), [p.status, HIS.statusClass[p.status]]] };
+            rows: P.slice().reverse().slice(0, 6).map(function (p) {
+              return { prio: HIS.priority(p), cells: [[p.name, p.id + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs')], [p.type, HIS.statusClass[p.type]], p.dept, p.doctor, (String(p.registered || '').split('\u00b7')[1] || '').trim(), [p.status, HIS.statusClass[p.status]]] };
             }),
             empty: 'No patients registered'
           },
           feed: {
             title: 'Admission queue', sub: 'Patients waiting for a bed', icon: 'bed',
             items: P.filter(function (p) { return p.status === 'Waiting' || p.status === 'Admitted'; }).slice(0, 4).map(function (p) {
-              return { time: p.id.replace('PT-', ''), title: p.name, line1: p.dept + ' \u00b7 ' + p.doctor, line2: p.type + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs'), status: p.status, kind: HIS.statusClass[p.status] || 'off' };
+              return { prio: HIS.priority(p), time: p.id.replace('PT-', ''), title: p.name, line1: p.dept + ' \u00b7 ' + p.doctor, line2: p.type + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs'), status: p.status, kind: HIS.statusClass[p.status] || 'off' };
             }),
             empty: 'Nobody is waiting'
           }
@@ -169,7 +177,7 @@
             title: 'Consultation queue', sub: 'Patients waiting to be seen',
             cols: [{ t: 'PATIENT', left: 20, w: 130 }, { t: 'TYPE', left: 151, w: 85 }, { t: 'DEPARTMENT', left: 283, w: 125 }, { t: 'DOCTOR', left: 440, w: 85 }, { t: 'TIME', left: 591, w: 85 }, { t: 'STATUS', left: 712, w: 85 }],
             rows: P.map(function (p) {
-              return { cells: [[p.name, p.id + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs')], [p.type, HIS.statusClass[p.type]], p.dept, p.doctor, (String(p.registered || '').split('\u00b7')[1] || '').trim(), [p.status, HIS.statusClass[p.status]]] };
+              return { prio: HIS.priority(p), cells: [[p.name, p.id + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs')], [p.type, HIS.statusClass[p.type]], p.dept, p.doctor, (String(p.registered || '').split('\u00b7')[1] || '').trim(), [p.status, HIS.statusClass[p.status]]] };
             }),
             empty: 'The queue is empty'
           },
@@ -284,21 +292,21 @@
       case 'finance': {
         var rate = billed ? Math.round((collected / billed) * 100) : 0;
         var byType = {};
-        B.forEach(function (b) { var k = b.type || 'Unspecified'; byType[k] = byType[k] || { n: 0, billed: 0, paid: 0 }; byType[k].n++; byType[k].billed += b.amount; byType[k].paid += paidOf(b); });
+        B.forEach(function (b) { var k = b.type || 'Unspecified'; byType[k] = byType[k] || { n: 0, billed: 0, paid: 0, covered: 0, balance: 0 }; byType[k].n++; byType[k].billed += HIS.ledger.invoiceAmount(b); byType[k].paid += paidOf(b); byType[k].covered += HIS.ledger.coveredOf(b); byType[k].balance += Math.max(0, balOf(b)); });
         return {
           greet: 'Financial overview',
           kpis: [
             { label: 'Total billed', value: money(billed), delta: B.length + ' invoices in the ledger', icon: 'receipt' },
             { label: 'Collected', value: money(collected), delta: rate + '% collection rate', icon: 'peso' },
             { label: 'Outstanding', value: money(outstanding), delta: openBills.length + ' invoices open', icon: 'clock' },
-            { label: 'Average invoice', value: money(B.length ? Math.round(billed / B.length) : 0), delta: 'Per invoice', icon: 'chart' }
+            { label: 'Average invoice', value: money(B.length ? billed / B.length : 0), delta: 'Per invoice', icon: 'chart' }
           ],
           table: {
-            title: 'Collection by invoice type', sub: 'Billed, collected and balance',
-            cols: [{ t: 'TYPE', left: 20, w: 200 }, { t: 'COUNT', left: 240, w: 100 }, { t: 'BILLED', left: 360, w: 130 }, { t: 'COLLECTED', left: 500, w: 130 }, { t: 'BALANCE', left: 640, w: 130 }],
+            title: 'Collection by invoice type', sub: 'Balance is after payments, coverage and discounts.',
+            cols: [{ t: 'TYPE', left: 20, w: 200 }, { t: 'COUNT', left: 240, w: 100 }, { t: 'BILLED', left: 360, w: 130 }, { t: 'COLLECTED', left: 500, w: 130 }, { t: 'COVERAGE', left: 620, w: 120 }, { t: 'BALANCE', left: 740, w: 120 }],
             rows: Object.keys(byType).map(function (k) {
               var t = byType[k];
-              return { cells: [[k, t.n + ' invoices'], String(t.n), money(t.billed), money(t.paid), money(t.billed - t.paid)] };
+              return { cells: [[k, t.n + ' invoices'], String(t.n), money(t.billed), money(t.paid), money(t.covered), money(t.balance)] };
             }),
             empty: 'No invoices on file'
           },
@@ -420,7 +428,7 @@
           feed: {
             title: 'Department workload', sub: 'Patients by status', icon: 'chart',
             items: deptPts.slice(0, 4).map(function (p) {
-              return { time: p.id.replace('PT-', ''), title: p.name, line1: p.doctor, line2: p.type + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs'), status: p.status, kind: HIS.statusClass[p.status] || 'off' };
+              return { prio: HIS.priority(p), time: p.id.replace('PT-', ''), title: p.name, line1: p.doctor, line2: p.type + ' \u00b7 ' + (p.age == null ? 'Age not recorded' : p.age + ' yrs'), status: p.status, kind: HIS.statusClass[p.status] || 'off' };
             }),
             empty: 'No patients in this department'
           }
@@ -485,8 +493,8 @@
           feed: {
             title: 'My billing', sub: 'Statements and balances', icon: 'receipt',
             items: myBills.map(function (b) {
-              var p = paidOf(b);
-              return { time: money(b.amount - p), title: b.id, line1: b.date, line2: 'Paid ' + money(p) + ' of ' + money(b.amount), status: p >= b.amount ? 'Paid' : 'Balance', kind: p >= b.amount ? 'ok' : 'in' };
+              var p = paidOf(b), balance = balOf(b), settled = balance <= 0.005;
+              return { time: money(Math.max(0, balance)), title: b.id, line1: b.date, line2: 'Payments ' + money(p) + ' · Coverage and discounts ' + money(HIS.ledger.coveredOf(b)) + ' · Total charges ' + money(HIS.ledger.invoiceAmount(b)), status: settled ? 'Settled' : 'Balance', kind: settled ? 'ok' : 'in' };
             }),
             empty: 'No statements on file'
           }
@@ -508,9 +516,14 @@
     stage.innerHTML = "<h1 class='dash-title'>Dashboard</h1>";
     return;
   }
+  stage.classList.add('dc-page');
+  if (role === 'cashier') {
+    stage.classList.add('dc-cashier');
+    var financeCss = document.createElement('link'); financeCss.rel = 'stylesheet'; financeCss.href = 'assets/css/finance-tasks.css'; document.head.appendChild(financeCss);
+  }
   stage.innerHTML =
-    "<h1 class='dash-title' id='welcome'>" + esc(cfg.greet) + '</h1>' +
-    "<div id='kpis'>" + kpiCards(cfg.kpis) + '</div>' +
-    tablePanel(cfg.table) +
-    feedPanel(cfg.feed);
+    "<header class='dc-page-head'><h1 class='dash-title' id='welcome'>" + esc(cfg.greet) + "</h1><p>Your work queue and recent activity, in one place.</p></header>" +
+    (cfg.action ? "<p><a class='dc-primary-action' href='" + cfg.action.href + "'>" + esc(cfg.action.label) + '</a></p>' : role === 'registration' ? "<p><a href='registration.html'>Open patient registry</a></p>" : '') +
+    "<div id='kpis' class='dc-summary'>" + kpiCards(cfg.kpis) + '</div>' +
+    "<div class='dc-workspace'>" + tablePanel(cfg.table) + feedPanel(cfg.feed) + '</div>';
 })();

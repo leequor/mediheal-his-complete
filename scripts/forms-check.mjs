@@ -201,7 +201,7 @@ const PAGE_FORMS = [
   },
   {
     page: 'appointment-form.html', label: 'Confirm', name: 'appointment-form', who: ['Sweeply', 'Appointly', 'sweep.appt@example.ph', '+63 917 555 0805'],
-    values: { fn: 'Sweeply', mi: 'R', ln: 'Appointly', ph: '+63 917 555 0805', em: 'sweep.appt@example.ph', ad: '12 Sweep Street, Quezon City', bp: '120/80', tp: '36.8', wt: '70', ht: '170', dt: '02/09/2026', tm: '10:30 AM' },
+    values: { fn: 'Sweeply', mi: 'R', ln: 'Appointly', ph: '+63 917 555 0805', em: 'sweep.appt@example.ph', ad: '12 Sweep Street, Quezon City', bp: '120/80', tp: '36.8', wt: '70', ht: '170', dt: '09/02/2026', tm: '10:30 AM' },
   },
 ];
 

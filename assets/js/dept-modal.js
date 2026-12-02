@@ -22,7 +22,7 @@
     close();
     var staff = /staff/i.test(d.add);
     var kind = staff ? 'staff' : 'doctor';
-    var f = [['name', 'Full name', 'e.g. Dr. Maria Reyes', '', 112], ['spec', 'Specialty', '', d.dname, 186], ['fee', 'Consultation fee', '\u20b11,800', '', 260], ['phone', 'Contact number', '+63 9XX XXX XXXX', '', 334]];
+    var f = [['name', 'Full name', 'e.g. Dr. Maria Reyes', '', 112], ['spec', 'Specialty', '', d.dname, 186], ['fee', 'Consultation fee', '\u20b11,800', '', 260], ['phone', 'Contact number', 'e.g. 0917 123 4567', '', 334]];
     var h = "<div class='dm-scrim'><div class='dm' role='dialog' aria-modal='true'><h2 class='t'>" + (staff ? 'Add staff' : 'Add doctor') + "</h2><div class='s'>" + d.dname + ' department</div>';
     f.forEach(function (x) { h += "<label style='top:" + (x[4] - 20) + "px'>" + x[1] + "</label><input data-k='" + x[0] + "' style='top:" + x[4] + "px' placeholder='" + x[2] + "' value='" + x[3] + "'>"; });
     h += "<button class='c' data-m='x'>Cancel</button><button class='v' data-m='s'>Save " + kind + '</button></div></div>';

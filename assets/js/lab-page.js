@@ -12,7 +12,7 @@
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
-    return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return HIS.format.dateTime(iso);
   }
   function patientName(id) {
     var p = HIS.registry && HIS.registry.byId(id);
@@ -22,7 +22,7 @@
     // One hue per state: quiet grey before work starts, blue once it is in the lab,
     // violet while it is being processed, amber when a value needs eyes, green when safe.
     var map = { Ordered: 'off', Collected: 'info', 'In Process': 'proc', Resulted: 'teal', Validated: 'ok', Cancelled: 'red' };
-    return "<span class='badge " + (map[s] || 'off') + "'>" + esc(s) + '</span>';
+    return "<span class='badge " + (map[s] || 'off') + "'>" + esc(s === 'Resulted' ? 'Awaiting validation' : s) + '</span>';
   }
   function flagPill(f) {
     if (!f) return '';
@@ -33,13 +33,13 @@
 
   function visible() {
     var needle = q.trim().toLowerCase();
-    return HIS.lab.all().filter(function (o) {
+    return HIS.info.workQueue(HIS.lab.all().filter(function (o) {
       if (statusFilter !== 'all' && o.status !== statusFilter) return false;
       if (priorityFilter !== 'all' && o.priority !== priorityFilter) return false;
       if (!needle) return true;
       return (o.id + ' ' + o.patientId + ' ' + patientName(o.patientId) + ' ' + o.test + ' ' + o.orderedBy)
         .toLowerCase().indexOf(needle) > -1;
-    }).sort(function (a, b) { return new Date(b.orderedAt) - new Date(a.orderedAt); });
+    }), ['Validated', 'Cancelled'], true);
   }
 
   function actionFor(o) {
@@ -48,7 +48,7 @@
     else if (o.status === 'Collected') main = "<button class='ad-btn' data-act='process' data-id='" + esc(o.id) + "'>Start processing</button>";
     else if (o.status === 'In Process') main = "<button class='ad-btn' data-act='result' data-id='" + esc(o.id) + "'>Enter result</button>";
     else if (o.status === 'Resulted') main = "<button class='ad-btn' data-act='validate' data-id='" + esc(o.id) + "'>Validate</button>";
-    else main = "<button class='ad-btn ghost' data-act='view' data-id='" + esc(o.id) + "'>View report</button>";
+    else main = "<button class='ad-btn ghost' data-act='view' data-id='" + esc(o.id) + "'>" + (o.status === 'Cancelled' ? 'View order' : 'View report') + "</button>";
     // M12: a validated result cannot be cancelled, but anything before it can — and cancelling has a
     // stated billing consequence, so the action is offered rather than hidden.
     if (o.status !== 'Validated' && o.status !== 'Cancelled') {
@@ -66,7 +66,7 @@
 
     stage.innerHTML =
       "<h1 class='ad-title'>Laboratory</h1>" +
-      "<p class='ad-sub'>Test orders, specimen collection, result entry and validation. A result reaches the patient record only after it is validated.</p>" +
+      "<p class='ad-sub'>Collect specimens, process tests and validate results before release. Unfinished orders appear first, ordered by priority and then oldest request.</p>" +
       "<div class='ad-body'>" +
 
       "<div class='ad-kpis'>" +
@@ -89,7 +89,7 @@
       "<label class='ad-search'>" + svg('search', 16) + "<input id='lbQ' type='search' placeholder='Search order, patient or test' aria-label='Search orders' value='" + esc(q) + "'></label>" +
       "<select class='ad-sel' id='lbStatus' aria-label='Filter by status'>" +
       "<option value='all'" + (statusFilter === 'all' ? ' selected' : '') + '>All statuses</option>' +
-      HIS.lab.STATUSES.map(function (s) { return "<option value='" + esc(s) + "'" + (statusFilter === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
+      HIS.lab.STATUSES.map(function (s) { return "<option value='" + esc(s) + "'" + (statusFilter === s ? ' selected' : '') + '>' + esc(s === 'Resulted' ? 'Awaiting validation' : s) + '</option>'; }).join('') +
       '</select>' +
       "<select class='ad-sel' id='lbPrio' aria-label='Filter by priority'>" +
       "<option value='all'" + (priorityFilter === 'all' ? ' selected' : '') + '>Any priority</option>' +

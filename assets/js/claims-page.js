@@ -10,24 +10,25 @@
   var q = '', status = 'all', open = null;
 
   function money(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function shortDate(iso) {
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return iso;
-    return d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+    return HIS.format.date(iso);
   }
   function dateTime(iso) {
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return iso;
-    return d.toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+    return HIS.format.dateTime(iso);
   }
   function pill(c, short) {
     var s = HIS.claims.STATUS[c.status];
     return "<span class='badge " + s.tone + "' title='" + esc(s.label) + "'>" + esc(short ? s.short : s.label) + '</span>';
   }
+  function canEditClaim() { return ['finance', 'superadmin'].indexOf(HIS.rbac.key()) > -1; }
 
   function rows() {
     var needle = q.trim().toLowerCase();
@@ -37,6 +38,9 @@
       if (status !== 'all' && c.status !== status) return false;
       if (!needle) return true;
       return [c.id, c.patientName, c.payer, c.invoiceId, c.memberRef, c.officer].join(' ').toLowerCase().indexOf(needle) > -1;
+    }).sort(function (a, b) {
+      var sa = HIS.claims.STATUS[a.status] || {}, sb = HIS.claims.STATUS[b.status] || {};
+      return Number(!!sb.open) - Number(!!sa.open) || HIS.claims.ORDER.indexOf(a.status) - HIS.claims.ORDER.indexOf(b.status);
     });
   }
 
@@ -52,19 +56,19 @@
     stage.innerHTML =
       "<h1 class='ad-title'>Claims</h1>" +
       "<p class='ad-sub'>PhilHealth and HMO claims from preparation to settlement. Claims are prepared and tracked here; nothing is transmitted to a payer.</p>" +
-      "<div class='ad-body'>" +
+      "<div class='ad-body'><h2 class='info-summary-title'>Claims needing attention</h2>" +
       "<div class='ad-kpis'>" +
       kpi('Open claims', String(S.pending), S.total + ' claims on file') +
       kpi('Awaiting documents', String(S.awaitingDocuments), 'Cannot be submitted until complete') +
       kpi('Submitted / under review', String(S.submitted), S.underReview + ' with the payer now') +
       kpi('Outstanding claim value', money(S.outstanding), money(S.approvedNotSettled) + ' approved, not settled', 'r') +
       '</div>' +
-      "<div class='ad-kpis'>" +
-      kpi('Approved', String(S.approved), 'Promise to pay, not cash') +
+      "<details class='info-more-stats'><summary>Claim outcomes</summary><div class='ad-kpis'>" +
+      kpi('Approved', String(S.approved), 'Approved by the payer, not yet a payment') +
       kpi('Denied', String(S.denied), money(S.deniedValue) + ' refused', 'r') +
       kpi('Settled', String(S.settled), 'Posted to the ledger as coverage', 'g') +
       kpi('Follow-ups due', String(S.followUps.length), S.followUps.length ? 'Past the expected reply date' : 'Nothing overdue') +
-      '</div>' +
+      '</div></details>' +
       (S.followUps.length
         ? "<div class='ad-alert'><b>" + S.followUps.length + ' claim' + (S.followUps.length === 1 ? '' : 's') + ' past the follow-up date</b>' +
         S.followUps.map(function (c) {
@@ -99,9 +103,8 @@
         }).join('')
         : "<div class='ad-empty'><b>No claims match this filter</b>Clear the search or choose a different status.</div>") +
       '</div>' +
-      "<div class='ad-note'><b>What the figures mean.</b> An approved claim is a promise from the payer, not money in the bank: it is " +
-      'reported separately from collections and never added to them. Only a settlement posts a coverage transaction to the ledger, ' +
-      'and it posts once — the claim id is the ledger source id, so a repeated settlement is refused.</div>' +
+      "<div class='ad-note'><b>Approval is not payment.</b> Only a settled claim reduces the patient's bill as coverage. " +
+      'Open claims appear first; follow-up alerts show which claims are waiting beyond their expected reply date.</div>' +
       '</div>';
 
     document.getElementById('clQ').oninput = function (e) {
@@ -169,7 +172,8 @@
 
       "<div class='cl-sect'><h4>Supporting documents</h4>" +
       "<div class='cl-docs'>" + (c.documents || []).map(function (d, i) {
-        return "<button class='cl-doc" + (d.received ? ' on' : '') + "' data-doc='" + i + "' aria-pressed='" + d.received + "'>" +
+        return "<button class='cl-doc" + (d.received ? ' on' : '') + "' data-doc='" + i + "' aria-pressed='" + d.received + "'" +
+          (canEditClaim() ? '' : " disabled aria-disabled='true' title='Read-only for this account'") + ">" +
           "<span class='bx'>" + (d.received ? '\u2713' : '') + '</span>' +
           '<span>' + esc(d.name) + '</span></button>';
       }).join('') + '</div></div>' +
@@ -205,7 +209,7 @@
       }).join('') : "<span class='cl-none'>No action is available to your role at this status.</span>") +
       '</div>' +
       "<div class='cl-acts-r'>" +
-      "<button class='ad-btn' data-note='1'>Add note</button>" +
+      (canEditClaim() ? "<button class='ad-btn' data-note='1'>Add note</button>" : '') +
       "<button class='ad-btn ghost' data-close>Close</button>" +
       '</div></div>';
     document.body.appendChild(bg);
@@ -221,8 +225,10 @@
         var claim = HIS.claims.get(open);
         if (!claim) { close(); return; }
         var cur = (claim.documents && claim.documents[i] ? claim.documents[i].received : false);
-        HIS.claims.setDocument(open, i, !cur);
-        close(); detail(open); return;
+        var claimId = open;
+        var changed = HIS.claims.setDocument(claimId, i, !cur);
+        if (!changed.ok) { HIS.kit.toast(changed.error); return; }
+        close(); detail(claimId); return;
       }
       var a = T.closest('[data-act]');
       if (a) { ask(open, a.dataset.act); return; }
@@ -326,10 +332,11 @@
         "<label class='cl-f'><span>Coverage basis</span><input name='coverage' placeholder='Case rate \u2014 medical admission'></label>" +
         "<label class='cl-f'><span>Follow-up date</span><input name='followUpAt' type='date'></label>",
       saveLabel: 'Create claim',
-      onSave: function (data) {
+      onSave: function (data, err) {
         var r = HIS.claims.create(data);
-        HIS.kit.toast(r.ok ? 'Claim ' + r.claim.id + ' created as a draft' : r.error);
-        if (r.ok) render();
+        if (!r.ok) { err.textContent = r.error; return false; }
+        HIS.kit.toast('Claim ' + r.claim.id + ' created as a draft');
+        render();
       }
     });
   }

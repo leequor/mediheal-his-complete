@@ -17,7 +17,7 @@
   var PILL = { Paid: 'ok', Partial: 'in', Pending: 'off' };
 
   var peso = function (n) {
-    return '\u20b1' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   };
 
   function build() {
@@ -53,8 +53,8 @@
 
     stage.innerHTML =
       "<h1 class='ad-title'>Reports</h1>" +
-      "<p class='ad-sub'>Billing, collection, unbilled revenue and inpatient occupancy \u2014 each figure derived from the module that owns it.</p>" +
-      "<div class='ad-body'>" +
+      "<p class='ad-sub'>Review patient accounts, payments and unpaid balances, then check bed availability and admission activity.</p>" +
+      "<div class='ad-body'><h2 class='info-summary-title'>Patient accounts</h2>" +
       "<div class='ad-kpis'>" +
       "<div class='ad-kpi'><div class='l'>Total billed</div><div class='v'>" + peso(billed) + "</div><div class='d'>" + bills.length + ' invoices in scope</div></div>' +
       "<div class='ad-kpi g'><div class='l'>Collected</div><div class='v'>" + peso(collected) + "</div><div class='d'>" + rate + '% collection rate' + (covered ? ' · ' + peso(covered) + ' covered' : '') + '</div></div>' +
@@ -62,8 +62,7 @@
       "<div class='ad-kpi'><div class='l'>Average invoice</div><div class='v'>" + peso(bills.length ? Math.round(billed / bills.length) : 0) + "</div><div class='d'>Per invoice, this scope</div></div>" +
       '</div>' +
 
-      "<div class='ad-kpis' style='grid-template-columns:repeat(4,1fr)'>" +
-      "<div class='ad-kpi r'><div class='l'>Unbilled charges</div><div class='v'>" + chg.unbilledCount + "</div><div class='d'>" + peso(chg.unbilledTotal) + ' not yet on an invoice</div></div>' +
+      "<p class='info-inline-summary'><b>Unbilled charges:</b> " + chg.unbilledCount + " services · " + peso(chg.unbilledTotal) + " not yet on an invoice.</p><h2 class='info-summary-title'>Beds and admissions</h2><div class='ad-kpis' style='grid-template-columns:repeat(3,1fr)'>" +
       "<div class='ad-kpi'><div class='l'>Beds occupied</div><div class='v'>" + adm.occupied + "</div><div class='d'>" + adm.rate + '% of ' + adm.beds + ' configured</div></div>' +
       "<div class='ad-kpi g'><div class='l'>Beds available</div><div class='v'>" + adm.available + "</div><div class='d'>" + adm.outOfService + ' out of service</div></div>' +
       "<div class='ad-kpi'><div class='l'>Active admissions</div><div class='v'>" + adm.active + "</div><div class='d'>Inpatient episodes open</div></div>" +
@@ -71,7 +70,7 @@
 
       "<div class='ad-card' style='margin-bottom:24px'>" +
       "<div class='ad-bar'><h2>Invoices</h2><span class='ad-count'>" + bills.length + ' records</span></div>' +
-      "<div class='ad-th ad-g-rep'><span>Invoice</span><span>Type</span><span>Billed</span><span>Collected</span><span>Balance</span><span>Status</span></div>" +
+      "<div class='ad-th ad-g-rep'><span>Invoice</span><span>Type</span><span>Charges</span><span>Payments</span><span>Coverage / discounts</span><span>Amount due</span><span>Status</span></div>" +
       (bills.length ? bills.map(function (b) {
         var p = paidOf(b), s = statusOf(b);
         return "<div class='ad-tr ad-g-rep'>" +
@@ -79,22 +78,24 @@
           "<span class='mu'>" + esc(b.type || '\u2014') + '</span>' +
           "<span class='num'>" + peso(HIS.ledger.invoiceAmount(b)) + '</span>' +
           "<span class='num'>" + peso(p) + '</span>' +
+          "<span class='num'>" + peso(HIS.ledger.coveredOf(b)) + '</span>' +
           "<span class='num'>" + peso(HIS.ledger.balanceOf(b)) + '</span>' +
           "<span>" + HIS.kit.pill(s, PILL[s]) + '</span></div>';
       }).join('') : "<div class='ad-empty'><b>No invoices</b>No invoices have been recorded.</div>") +
-      "<div class='ad-foot'>Balance = billed \u2212 collected. Status is derived, never stored separately.</div>" +
+      "<div class='ad-foot'>Balance = charges − payments − coverage and discounts. The amount due uses confirmed entries only.</div>" +
       '</div>' +
 
       "<div class='ad-card' style='margin-bottom:24px'>" +
       "<div class='ad-bar'><h2>By invoice type</h2><span class='ad-count'>Same " + bills.length + " invoices</span></div>" +
-      "<div class='ad-th ad-g-rep' style='grid-template-columns:1.6fr .9fr .9fr .9fr .9fr .7fr'><span>Type</span><span>Count</span><span>Billed</span><span>Collected</span><span>Balance</span><span>Rate</span></div>" +
+      "<div class='ad-th ad-g-rep' style='grid-template-columns:1.6fr .7fr .9fr .9fr .9fr .9fr .7fr'><span>Type</span><span>Count</span><span>Charges</span><span>Payments</span><span>Coverage / discounts</span><span>Amount due</span><span>Rate</span></div>" +
       Object.keys(byType).map(function (k) {
         var t = byType[k], bal = t.billed - t.collected - t.covered, r = t.billed ? Math.round((t.collected / t.billed) * 100) : 0;
-        return "<div class='ad-tr' style='grid-template-columns:1.6fr .9fr .9fr .9fr .9fr .7fr'>" +
+        return "<div class='ad-tr' style='grid-template-columns:1.6fr .7fr .9fr .9fr .9fr .9fr .7fr'>" +
           '<span><b>' + esc(k) + '</b></span>' +
           "<span class='num'>" + t.n + '</span>' +
           "<span class='num'>" + peso(t.billed) + '</span>' +
           "<span class='num'>" + peso(t.collected) + '</span>' +
+          "<span class='num'>" + peso(t.covered) + '</span>' +
           "<span class='num'>" + peso(bal) + '</span>' +
           "<span class='num'>" + r + '%</span></div>';
       }).join('') +
@@ -102,7 +103,7 @@
 
       "<div class='ad-card' style='margin-bottom:24px'>" +
       "<div class='ad-bar'><h2>Unbilled charges by source</h2><span class='ad-count'>" + chg.unbilledCount + ' charge(s)</span></div>' +
-      "<div class='ad-th' style='grid-template-columns:1.6fr .9fr .9fr .9fr'><span>Source module</span><span>Charges</span><span>Value</span><span>Share</span></div>" +
+      "<div class='ad-th' style='grid-template-columns:1.6fr .9fr .9fr .9fr'><span>Service area</span><span>Charges</span><span>Value</span><span>Share</span></div>" +
       (Object.keys(bySource).length ? Object.keys(bySource).sort().map(function (k) {
         var s = bySource[k];
         return "<div class='ad-tr' style='grid-template-columns:1.6fr .9fr .9fr .9fr'>" +
@@ -115,13 +116,8 @@
       'It is a price, not a payment, and it is not counted in the collected figure above.</div>' +
       '</div>' +
 
-      "<div class='ad-note'><b>Scope and basis.</b> Every figure on this page is derived at render time from the " +
-      'module that owns it: invoice totals and collections from <code>HIS.ledger</code> over the invoices in ' +
-      '<code>mh_invoices</code>, unbilled value from <code>HIS.charges</code>, and bed occupancy from ' +
-      '<code>HIS.admissions</code>. Nothing here is a stored total, so no screen can drift from another. ' +
-      'The Billing screen reads the same ledger, which is why the two cannot disagree. ' +
-      'PhilHealth, HMO and discount amounts are recorded per invoice but are not yet split out as their own ' +
-      'report.</div>' +
+      "<div class='ad-note'><b>About these figures.</b> This report covers the records in the demo. " +
+      'Payments and coverage are shown separately: insurance and discounts reduce the bill but are not cash collections.</div>' +
       '</div>';
   }
 

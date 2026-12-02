@@ -1,0 +1,68 @@
+// Patient billing must lead with the net amount owed, including coverage and payments.
+const {chromium}=require(process.env.PW || 'playwright-core');
+const assert=require('node:assert/strict');
+const BASE=process.env.BASE || 'http://127.0.0.1:8765';
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ let passed=0,failed=0;
+ const check=(name,fn)=>{try{fn();passed++;console.log('PASS '+name);}catch(e){failed++;console.log('FAIL '+name+' — '+e.message);}};
+ const ctx=await browser.newContext({viewport:{width:1440,height:1000},locale:'en-PH',timezoneId:'Asia/Manila'});
+ const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(BASE+'/index.html');
+ await page.evaluate(()=>HIS.auth.attempt('finance@mediheal.test','MediHeal2026!',true));
+ await page.goto(BASE+'/billing.html');
+ const staff=await page.evaluate(()=>{
+  const due=document.querySelector('.bl-inv .bill-due'); const total=document.querySelector('.bl-tot .gt b');
+  return {due:due?.innerText,large:due ? parseFloat(getComputedStyle(due.querySelector('.due-value')).fontSize)>parseFloat(getComputedStyle(total).fontSize):false,row:document.querySelector('.bl-row.on .am').textContent,first:document.querySelector('.bl-stat .l').textContent};
+ });
+ check('invoice leads with net ₱7,360.00',()=>assert.match(staff.due||'',/Total amount due[\s\S]*₱7,360\.00/));
+ check('amount due is more prominent than total charges',()=>assert.equal(staff.large,true));
+ check('bill list shows the amount still due',()=>assert.match(staff.row,/7,360\.00/));
+ check('staff totals identify the hospital scope',()=>assert.match(staff.first,/all patients/i));
+ await page.locator('.bl-row[data-id="BL-8800"]').focus();await page.keyboard.press('Enter');
+ const keyboardFocus=await page.evaluate(()=>document.activeElement?.dataset.id);
+ check('keyboard invoice selection preserves focus',()=>assert.equal(keyboardFocus,'BL-8800'));
+ await page.locator('.bl-row[data-id="BL-8801"]').click();
+ await page.evaluate(()=>{
+  const r=HIS.ledger.recordCoverage({invoiceId:'BL-8801',kind:'coverage',payer:'PhilHealth',reference:'LOCAL-HIERARCHY-CHECK',amount:1000});
+  if(!r.ok)throw Error(r.error);
+  HIS.auth.signOut();HIS.auth.attempt('patient@mediheal.test','MediHeal2026!',true);
+ });
+ await page.goto(BASE+'/portal.html#billing');
+ const portal=await page.evaluate(()=>({due:document.querySelector('.pt-content .bill-due, .pt-main .bill-due, .bill-due')?.innerText,text:document.querySelector('.pt-content')?.innerText||document.body.innerText,first:document.querySelector('.bill-due')?.compareDocumentPosition(document.querySelector('.pt-billing-summary'))}));
+ check('portal summary includes posted coverage',()=>assert.match(portal.due||'',/₱6,360\.00/));
+ check('portal explains coverage separately',()=>assert.match(portal.text,/Less: coverage/));
+ check('portal due appears before supporting summary',()=>assert.equal(Boolean(portal.first&4),true));
+ const nav=await page.locator('.pt-sidenav [aria-current=page]').getAttribute('data-nav').catch(()=>null);
+ check('portal identifies the current page',()=>assert.equal(nav,'billing'));
+ await page.evaluate(()=>{HIS.pdf.save=(rows,name)=>{window.capturedPdf={rows,name};};});
+ await page.locator('[data-doc="statement:BL-8801"]').click();
+ const portalPdf=await page.evaluate(()=>window.capturedPdf);
+ check('patient PDF leads with the net due',()=>{const due=portalPdf.rows.findIndex(r=>/TOTAL AMOUNT DUE/.test(r[0]));const charges=portalPdf.rows.findIndex(r=>/TOTAL CHARGES/.test(r[0]));assert.ok(due>=0&&due<charges);assert.match(portalPdf.rows[due][0],/6,360\.00/);});
+ await page.goto(BASE+'/portal.html#home');
+ const home=await page.locator('.pt-card').allTextContents();
+ check('home balance comes from ledger',()=>assert.match(home.join(' '),/6,360\.00/));
+ // All modifications are restricted to this disposable browser context.
+ await page.goto(BASE+'/index.html');
+ await page.evaluate(()=>{HIS.auth.signOut();HIS.auth.attempt('finance@mediheal.test','MediHeal2026!',true);});
+ await page.goto(BASE+'/billing.html');
+ await page.getByRole('button',{name:'Final statement',exact:true}).click();
+ const coverageField=await page.locator('#blmodal [data-i="3"]').inputValue();
+ check('final statement uses actual applied coverage',()=>assert.match(coverageField,/1,000\.00/));
+ await page.keyboard.press('Escape');
+ await page.evaluate(()=>{HIS.pdf.save=(rows,name)=>{window.capturedPdf={rows,name};};});
+ await page.getByRole('button',{name:'Download',exact:true}).click();
+ await page.locator('#blok').click();
+ await page.waitForFunction(()=>!!window.capturedPdf);
+ const staffPdf=await page.evaluate(()=>window.capturedPdf);
+ check('staff PDF leads with the same net due',()=>{const due=staffPdf.rows.findIndex(r=>/TOTAL AMOUNT DUE/.test(r[0]));const charges=staffPdf.rows.findIndex(r=>/Total charges/.test(r[0]));assert.ok(due>=0&&due<charges);assert.match(staffPdf.rows[due][0],/6,360\.00/);assert.ok(staffPdf.rows[due][1]>staffPdf.rows[charges][1]);});
+ await page.keyboard.press('Escape');
+ await page.evaluate(()=>{const b=HIS.billing.byId('BL-8801');const r=HIS.ledger.recordPayment({invoiceId:b.id,amount:HIS.ledger.balanceOf(b),method:'Cash',reference:'LOCAL-HIERARCHY-PAID'});if(!r.ok)throw Error(r.error);document.dispatchEvent(new CustomEvent('bl:refresh'));});
+ const paid=await page.locator('.bl-inv').innerText();
+ check('settled bill says no payment due',()=>assert.match(paid,/No payment due/));
+ check('settled bill shows ₱0.00',()=>assert.match(paid,/₱0\.00/));
+ const collected=await page.evaluate(()=>({shown:document.querySelectorAll('.bl-stat .n')[1].textContent,actual:HIS.ledger.peso(HIS.ledger.totals().collected)}));
+ check('hospital overview refreshes after payment',()=>assert.equal(collected.shown,collected.actual));
+ check('no JavaScript exceptions',()=>assert.deepEqual(errors,[]));
+ await browser.close();console.log(`${passed} passed, ${failed} failed`);process.exitCode=failed?1:0;
+})().catch(e=>{console.error(e);process.exit(1)});

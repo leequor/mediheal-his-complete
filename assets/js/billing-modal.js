@@ -4,8 +4,9 @@
 (function () {
   var B = HIS.billing, stage = document.getElementById('stage'), cur = null;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var peso = function (n) { return '\u20b1' + n.toLocaleString('en-US'); };
-  var p2 = function (n) { return '\u20b1' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var peso = function (n) { return HIS.ledger.peso(n); };
+  var p2 = peso;
+  var returnFocus = null;
   var bill = function () { return B.bills.filter(function (b) { return b.id === HIS.blState.sel; })[0]; };
   // M7: money is read from the transaction ledger, not from a number stored on the invoice.
   var paidOf = function (b) { return HIS.ledger.paidOf(b); };
@@ -14,13 +15,13 @@
   var short = function (n) { var w = String(n).split(' '); return (w.length === 3 && w[1].length > 2) ? w[0] + ' ' + w[1][0] + '. ' + w[2] : n; };
 
   function spec(kind, b) {
-    var total = HIS.ledger.invoiceAmount(b), paid = paidOf(b), bal = HIS.ledger.balanceOf(b), cov = is01(b) ? 7040 : 0;
+    var total = HIS.ledger.invoiceAmount(b), paid = paidOf(b), bal = HIS.ledger.balanceOf(b), cov = HIS.ledger.coveredOf(b);
     if (kind === 'pay') return {
       title: 'Record payment', sub: short(b.name) + ' \u00b7 ' + b.pt + ' \u00b7 Invoice ' + b.id + ' \u00b7 Balance due ' + peso(bal), ok: 'Record payment',
       l: ['Invoice', 'Payment method', 'Amount received', 'Reference number', 'Received by', 'Notes'],
       // M7: the method is a real list of the seven Philippine channels. An electronic method
       // cannot be recorded without the provider reference it will later be reconciled against.
-      v: [b.id + ' (' + HIS.ledger.statusOf(b) + ')', 'Cash', bal > 0 ? p2(bal) : '', '', 'Billing clerk on duty \u00b7 Aug 31, 2026', ''],
+      v: [b.id + ' (' + HIS.ledger.statusOf(b) + ')', 'Cash', bal > 0 ? p2(bal) : '', '', (HIS.auth.account() || {}).name || '', ''],
       bt: 'Payment check', bx: bal > 0 ? peso(bal) + ' clears the balance. Invoice ' + b.id + ' will change from ' + HIS.ledger.statusOf(b) + ' to Paid.' : 'Nothing due on this invoice.',
       methods: HIS.ledger.METHODS };
     if (kind === 'cov') {
@@ -44,18 +45,18 @@
     }
     if (kind === 'dl') return {
       title: 'Download invoice', sub: 'Invoice ' + b.id + ' \u00b7 ' + short(b.name) + ' \u00b7 ' + b.pt, ok: 'Download PDF',
-      l: ['Document', 'File format', 'Includes', 'Invoice total', 'Copies', 'Note'],
-      v: ['Invoice ' + b.id, 'PDF', 'Itemised charges, VAT', p2(b.amount), 'Patient copy and billing file copy', 'Coverage and discount lines appear once applied.'],
+      l: ['Document', 'File format', 'Includes', 'Total amount due', 'Copies', 'Note'],
+      v: ['Invoice ' + b.id, 'PDF', 'Itemised charges, VAT', p2(Math.max(0, bal)), 'Patient copy and billing file copy', 'Coverage and discount lines appear once applied.'],
       bt: 'Ready to download', bx: 'A PDF of invoice ' + b.id + ' will be saved to this device.' };
     if (kind === 'dlok') return {
       title: 'Invoice downloaded', sub: 'Invoice ' + b.id + ' \u00b7 ' + short(b.name) + ' \u00b7 ' + b.pt + ' \u00b7 status unchanged', ok: 'Close',
-      l: ['File name', 'Format', 'Invoice total', 'Downloaded', 'Previous status'],
-      v: [b.id + '_invoice.pdf', 'PDF', p2(b.amount), 'Aug 31, 2026', HIS.ledger.statusOf(b)] };
+      l: ['File name', 'Format', 'Total amount due', 'Downloaded', 'Previous status'],
+      v: [b.id + '_invoice.pdf', 'PDF', p2(Math.max(0, bal)), 'Aug 31, 2026', HIS.ledger.statusOf(b)] };
     return {
       title: 'Final statement', sub: short(b.name) + ' \u00b7 ' + b.pt + ' \u00b7 ' + b.dept + ' \u00b7 discharge billing', ok: 'Issue statement',
       l: ['Invoice', 'Statement date', 'Total charges (incl. 12% VAT)', 'Less PhilHealth, HMO and discount', 'Less payments received', 'Discharge note'],
-      v: [b.id + ' \u00b7 ' + b.pt, 'Aug 31, 2026', p2(total), p2(cov), p2(paid) + ' received on account \u00b7 balance to clear ' + p2(total - cov - paid), is01(b) ? 'Room and nursing charges closed. Clear the balance at the cashier before discharge.' : ''],
-      bt: 'Balance to clear', bx: peso(total) + ' \u2212 ' + peso(cov) + ' coverage and discounts \u2212 ' + peso(paid) + ' paid = ' + peso(total - cov - paid) + ' due at discharge.' };
+      v: [b.id + ' \u00b7 ' + b.pt, 'Aug 31, 2026', p2(total), p2(cov), p2(paid) + ' received on account \u00b7 balance to clear ' + p2(bal), is01(b) ? 'Room and nursing charges closed. Clear the balance at the cashier before discharge.' : ''],
+      bt: 'Total amount due', bx: peso(Math.max(0, bal)) + (bal > 0 ? ' remains to be paid after recorded payments, coverage and discounts.' : ' — no payment is due for this invoice.') };
   }
 
   // label top, input top, left, width
@@ -76,7 +77,9 @@
     t('MediHeal - Hospital Information System', 15, 22);
     t('Invoice ' + b.id + ' - ' + b.full, 11, 17);
     t(b.pt + ' - ' + b.dept + ' - ' + b.date, 10, 15);
-    t('Status: ' + HIS.ledger.statusOf(b), 10, 24);
+    t('Status: ' + HIS.ledger.statusOf(b), 10, 20);
+    t('TOTAL AMOUNT DUE: ' + peso(Math.max(0, HIS.ledger.balanceOf(b))), 18, 30);
+    t('After recorded payments, coverage and discounts', 9, 22);
     t('Description / charge source                 Qty     Rate            Amount', 10, 16);
     var items = b.items || [];
     if (items.length) items.forEach(function (r) { t(String(r[0]).slice(0, 46) + '    ' + r[1] + '    ' + String(r[2]) + '    ' + String(r[3]), 10, 14); });
@@ -89,8 +92,9 @@
     t('Subtotal: ' + peso(sub), 10, 15);
     t('VAT (12%): ' + peso(vat), 10, 15);
     if (charges.length) t('Charges raised: ' + peso(charges.reduce(function (a, c) { return a + c.amount; }, 0)), 10, 15);
-    t('Grand total: ' + peso(HIS.ledger.invoiceAmount(b)), 12, 17);
-    t('Paid: ' + peso(paid), 10, 15);
+    t('Total charges: ' + peso(HIS.ledger.invoiceAmount(b)), 10, 17);
+    t('Less coverage and discounts: ' + peso(HIS.ledger.coveredOf(b)), 10, 15);
+    t('Less payments received: ' + peso(paid), 10, 15);
     t('Balance due: ' + peso(HIS.ledger.balanceOf(b)), 12, 17);
     t('', 10, 14);
     t('Generated Aug 31, 2026 by the billing desk.', 9, 13);
@@ -99,7 +103,10 @@
   function saveInvoicePdf(b) { HIS.pdf.save(invoiceRows(b), b.id + '_invoice.pdf'); }
 
   function open(kind) {
+    if (['pay', 'cov', 'fin', 'dl', 'dlok'].indexOf(kind) < 0) return;
+    if (kind === 'cov' && !HIS.rbac.can('coverage') || kind === 'pay' && !HIS.rbac.can('payment')) { toast('Refer this action to Billing & Finance.'); return; }
     var b = bill(); if (!b) return; close();
+    returnFocus = document.activeElement;
     cur = { kind: kind, b: b }; var s = spec(kind, b), compact = kind === 'dlok';
     var h = "<div class='bl-scrim' data-mclose='1'></div><div class='bl-modal" + (compact ? ' compact' : '') + "' role='dialog' aria-modal='true' aria-label='" + esc(s.title) + "'>";
     h += "<button class='bl-m-x' data-mclose='1' aria-label='Close'>\u00d7</button><div class='bl-m-t'>" + esc(s.title) + "</div><div class='bl-m-s'>" + esc(s.sub) + "</div><div class='bl-m-d'></div>";
@@ -114,13 +121,22 @@
     else h += "<div class='bl-m-b'><b>" + esc(s.bt) + "</b><span id='blbx'>" + esc(s.bx) + "</span></div><button class='bl-m-c' data-mclose='1'>Cancel</button><button class='bl-m-ok' id='blok'>" + esc(s.ok) + '</button>';
     h += '</div>';
     var w = document.createElement('div'); w.id = 'blmodal'; w.innerHTML = h; stage.appendChild(w);
+    if (kind === 'pay') w.querySelectorAll('[data-i="0"], [data-i="4"]').forEach(function (field) { field.readOnly = true; });
     var f = w.querySelector(kind === 'pay' ? '[data-i="2"]' : '.bl-m-i'); if (f) f.focus();
   }
-  function close() { var w = document.getElementById('blmodal'); if (w) w.remove(); cur = null; }
+  function close() { var w = document.getElementById('blmodal'); if (w) w.remove(); cur = null; if (returnFocus && returnFocus.isConnected) returnFocus.focus(); returnFocus = null; }
   var toast = function (t) { document.dispatchEvent(new CustomEvent('bl:tip', { detail: t })); };
 
   function confirm() {
+    if (!cur) return;
     var b = cur.b, w = document.getElementById('blmodal');
+    if (cur.kind === 'cov' && !HIS.rbac.can('coverage') || cur.kind === 'pay' && !HIS.rbac.can('payment')) { toast('Your role cannot perform this action.'); close(); return; }
+    if (cur.kind === 'verify') {
+      if (!w.querySelector('#bl-reference-checked').checked) { toast('Check the provider reference before confirming.'); return; }
+      var verified = HIS.ledger.confirm(cur.tx.id);
+      if (!verified.ok) { toast(verified.error); return; }
+      close(); document.dispatchEvent(new CustomEvent('bl:refresh')); toast('Verified payment posted.'); return;
+    }
     if (cur.kind === 'dlok') { close(); return; }
     if (cur.kind === 'dl') { saveInvoicePdf(b); open('dlok'); return; }
     if (cur.kind === 'pay') {
@@ -168,19 +184,37 @@
         if (!/\d/.test(g(4))) { toast('Name the OSCA / PWD ID or authorisation in the discount line.'); return; }
         entries.push({ kind: 'discount', payer: 'Senior / PWD discount', reference: g(4).trim(), basis: g(4).trim(), amount: discAmt, notes: g(5) });
       }
-      var applied = 0, lastErr = '';
       for (var i = 0; i < entries.length; i++) {
-        var r = HIS.ledger.recordCoverage({
-          invoiceId: b.id, kind: entries[i].kind, payer: entries[i].payer,
-          reference: entries[i].reference, amount: entries[i].amount,
-          basis: entries[i].basis, notes: entries[i].notes
-        });
-        if (r.ok) applied += entries[i].amount; else lastErr = r.error;
+        if (!String(entries[i].reference || '').trim()) {
+          toast('Enter the reference or authorisation for each coverage and discount amount.');
+          return;
+        }
       }
-      if (!applied) { toast(lastErr || 'Nothing was applied.'); return; }
+      var combinedC = entries.reduce(function (sum, entry) { return sum + HIS.ledger.toCentavos(entry.amount); }, 0);
+      var dueC = HIS.ledger.toCentavos(Math.max(0, HIS.ledger.balanceOf(b)));
+      if (combinedC > dueC) {
+        toast('Combined coverage and discounts cannot exceed the current outstanding balance of ' + p2(HIS.ledger.balanceOf(b)) + '.');
+        return;
+      }
+      // All payer shares form one user action. Stage ledger and audit rows together so a rejected
+      // second entry or a storage failure cannot leave only the first share posted.
+      var batch = HIS.store.transaction(function () {
+        var applied = 0;
+        for (var j = 0; j < entries.length; j++) {
+          var result = HIS.ledger.recordCoverage({
+            invoiceId: b.id, kind: entries[j].kind, payer: entries[j].payer,
+            reference: entries[j].reference, amount: entries[j].amount,
+            basis: entries[j].basis, notes: entries[j].notes
+          });
+          if (!result.ok) return result;
+          applied += entries[j].amount;
+        }
+        return { ok: true, applied: applied };
+      });
+      if (!batch || !batch.ok) { toast(batch && batch.error || 'Coverage and discounts were not saved. Retry after reviewing the invoice.'); return; }
       close();
       document.dispatchEvent(new CustomEvent('bl:refresh'));
-      toast('Applied ' + p2(applied) + ' in coverage and discounts. Balance now ' + p2(HIS.ledger.balanceOf(b)) + '.');
+      toast('Applied ' + p2(batch.applied) + ' in coverage and discounts. Balance now ' + p2(HIS.ledger.balanceOf(b)) + '.');
       return;
     }
 
@@ -189,13 +223,38 @@
 
   document.addEventListener('bl:open', function (e) { open(e.detail); });
   stage.addEventListener('click', function (e) {
+    var verify = e.target.closest('[data-verify]');
+    if (verify) {
+      if (!HIS.rbac.can('verifyPayment')) return;
+      var tx = HIS.ledger.forInvoice((bill() || {}).id).filter(function (t) { return t.id === verify.dataset.verify && t.kind === 'payment' && t.status === 'pending'; })[0];
+      if (!tx) return;
+      close(); returnFocus = verify; cur = { kind: 'verify', b: bill(), tx: tx };
+      var wrapper = document.createElement('div'); wrapper.id = 'blmodal';
+      wrapper.innerHTML = "<div class='bl-scrim' data-mclose='1'></div><section class='bl-verify-dialog' role='dialog' aria-modal='true' aria-labelledby='bl-verify-title'><h2 id='bl-verify-title'>Verify electronic payment</h2><p>Invoice " + esc(tx.invoiceId) + " · " + peso(HIS.ledger.toPesos(tx.amount)) + " via " + esc(tx.method) + "</p><p>Provider reference: <strong>" + esc(tx.reference) + "</strong></p><p>This demo does not contact the provider. Confirm only after checking the reference outside this system.</p><label><input id='bl-reference-checked' type='checkbox'> I checked this reference with the provider</label><div class='bl-act'><button class='bl-btn' data-mclose='1'>Cancel</button><button class='bl-btn' id='blok'>Confirm verified payment</button></div></section>";
+      stage.appendChild(wrapper); wrapper.querySelector('input').focus(); return;
+    }
+    var receipt = e.target.closest('[data-receipt]');
+    if (receipt) {
+      var payment = HIS.ledger.forInvoice((bill() || {}).id).filter(function (t) { return t.id === receipt.dataset.receipt && t.kind === 'payment' && t.status === 'posted'; })[0];
+      if (!payment) return;
+      HIS.pdf.save([['MediHeal payment receipt', 18, 28], ['Transaction ' + payment.id + ' · Invoice ' + payment.invoiceId, 11, 20], ['Received ' + peso(HIS.ledger.toPesos(payment.amount)) + ' via ' + payment.method, 12, 22], ['Provider / cash reference: ' + payment.reference, 10, 18], ['Received by: ' + (payment.cashier || 'Not recorded'), 10, 18], ['Posted: ' + HIS.format.dateTime(payment.confirmedAt || payment.at), 10, 18], ['DEMONSTRATION COPY - not a valid official receipt.', 9, 18]], 'receipt_' + payment.id + '.pdf'); return;
+    }
     if (e.target.closest('[data-mclose]')) { close(); return; }
     if (e.target.closest('#blok')) confirm();
   });
   stage.addEventListener('input', function (e) {
     if (!cur || cur.kind !== 'pay' || e.target.getAttribute('data-i') !== '2') return;
-    var b = cur.b, bal = b.amount - paidOf(b), a = parseFloat(String(e.target.value).replace(/[^0-9.]/g, '')) || 0, el = document.getElementById('blbx');
+    var b = cur.b, bal = HIS.ledger.balanceOf(b), a = parseFloat(String(e.target.value).replace(/[^0-9.]/g, '')) || 0, el = document.getElementById('blbx');
     el.textContent = a >= bal && bal > 0 ? peso(bal) + ' clears the balance. Invoice ' + b.id + ' will change from ' + HIS.ledger.statusOf(b) + ' to Paid.' : (a > 0 ? 'Balance after this payment: ' + peso(Math.max(0, Math.round((bal - a) * 100) / 100)) + '. Invoice ' + b.id + ' stays ' + (HIS.ledger.statusOf(b) === 'Pending' ? 'Partial after payment' : HIS.ledger.statusOf(b)) + '.' : 'Enter the amount received.');
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && cur) close(); });
+  document.addEventListener('keydown', function (e) {
+    if (!cur) return;
+    if (e.key === 'Escape') { close(); return; }
+    if (e.key !== 'Tab') return;
+    var w = document.getElementById('blmodal'), focusable = w && w.querySelectorAll('button:not([disabled]), input:not([disabled]), select, textarea');
+    if (!focusable || !focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
 })();

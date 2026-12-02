@@ -724,7 +724,7 @@
   }
 
   function peso0(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 });
+    return HIS.format.money(n || 0);
   }
 
   // What a change of divisor would do to each employee, component by component.

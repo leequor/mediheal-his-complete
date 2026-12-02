@@ -22,19 +22,19 @@
   var wardFilter = (HIS.admissions.wards()[0] || {}).ward || 'all';
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function when(iso) {
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
-    return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    return HIS.format.dateTime(iso);
   }
   function day(iso) {
     if (!iso) return '\u2014';
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
-    return d.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
+    return HIS.format.date(iso);
   }
   function patientName(id) {
     var p = HIS.registry && HIS.registry.byId(id);

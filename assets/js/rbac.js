@@ -73,6 +73,14 @@
       nav: ['dashboard', 'laboratory', 'treatment', 'consultation'],
       home: 'laboratory'
     },
+    cashier: {
+      label: 'Cashier', short: 'Cashier',
+      person: { name: 'Aileen Ramos', title: 'Cashier' },
+      scope: 'Own posted collections today, invoice lookup, ordinary payments, provider-reference verification and receipts. Client-side demo access.',
+      pages: ['dashboard', 'billing'],
+      nav: ['dashboard', 'billing'],
+      home: 'dashboard'
+    },
     finance: {
       label: 'Billing & Finance', short: 'Billing',
       person: { name: 'Rowena Lim', title: 'Billing & Finance Officer' },
@@ -216,7 +224,10 @@
       diagnosis: ['doctor'], nursing: ['nurse'], personnel: ['hr'],
       attendance: ['hr'], verifyAttendance: ['hr'], payroll: ['accounting'],
       patientDetails: ['registration'], admission: ['registration', 'nurse'],
-      prescribe: ['doctor'], labOrder: ['doctor', 'lab'], labWork: ['lab'], pharmacyWork: ['pharmacist'], money: ['finance']
+      prescribe: ['doctor'], labOrder: ['doctor', 'lab'], labWork: ['lab'], pharmacyWork: ['pharmacist'], money: ['finance'],
+      payment: ['finance', 'cashier'], verifyPayment: ['finance', 'cashier'],
+      coverage: ['finance'], adjustment: ['finance'], refund: ['finance'],
+      credit: ['finance'], voidTransaction: ['finance']
     };
     return !!writers[action] && writers[action].indexOf(role) >= 0;
   }

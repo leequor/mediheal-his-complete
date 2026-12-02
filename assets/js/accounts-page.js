@@ -11,7 +11,7 @@
     var d = new Date(iso);
     if (isNaN(d)) return '\u2014';
     try {
-      return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+      return HIS.format.dateTime(iso);
     } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
   }
   function roleLabel(k) { var r = HIS.rbac.ROLES[k]; return r ? r.label : k; }
@@ -23,7 +23,7 @@
       if (roleFilter !== 'all' && a.role !== roleFilter) return false;
       if (!needle) return true;
       return (a.name + ' ' + a.email + ' ' + (a.dept || '') + ' ' + (a.title || '')).toLowerCase().indexOf(needle) > -1;
-    });
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, 'en-PH'); });
   }
 
   function render() {
@@ -271,46 +271,57 @@
 
       if (!name) { err.textContent = 'Enter a display name.'; return; }
 
-      if (isNew) {
-        var email = String(f.get('email') || '');
-        var made = HIS.accounts.create({ email: email, name: name, role: role, dept: dept, title: title, password: pass || HIS.accounts.DEMO_PASSWORD });
-        if (!made.ok) { err.textContent = made.error; return; }
-        audit('Account created', made.account, null, made.account.email + ' \u00b7 ' + roleLabel(role));
-        // Link after creation: create() takes patientId, but going through linkAccount keeps the
-        // one-patient-one-account rule and the audit entry in a single place.
-        var pidNew = String(f.get('patientId') || '');
-        if (role === 'patient' && pidNew) {
-          var ln = HIS.registry.linkAccount(made.account.id, pidNew);
-          if (!ln.ok) { err.textContent = ln.error; return; }
-        }
-        HIS.kit.toast('Account created for ' + made.account.email);
-      } else {
-        if (pass) {
-          var rp = HIS.accounts.setPassword(a.id, pass);
-          if (!rp.ok) { err.textContent = rp.error; return; }
-          audit('Password reset', a, null, 'reset required');
-        }
-        var changes = [];
-        if (a.role !== role) changes.push(roleLabel(a.role) + ' \u2192 ' + roleLabel(role));
-        if ((a.dept || '') !== dept) changes.push('dept ' + (a.dept || '\u2014') + ' \u2192 ' + (dept || '\u2014'));
-        if (a.status !== status) changes.push(a.status + ' \u2192 ' + status);
-        var up = HIS.accounts.update(a.id, { name: name, role: role, dept: dept, title: title, status: status });
-        if (!up.ok) { err.textContent = up.error; return; }
-        // Patient link: validated by registry.linkAccount (refuses a second claimant).
-        if (role === 'patient') {
-          var pid = String(f.get('patientId') || '');
-          if ((a.patientId || '') !== pid) {
-            var lr = HIS.registry.linkAccount(a.id, pid || null);
-            if (!lr.ok) { err.textContent = lr.error; return; }
-            changes.push('patient ' + (a.patientId || '\u2014') + ' \u2192 ' + (pid || '\u2014'));
+      // Credentials, account metadata, patient links and their audit entries commit together.
+      var saved = HIS.store.transaction(function () {
+        var successMessage;
+        if (isNew) {
+          var email = String(f.get('email') || '');
+          var made = HIS.accounts.create({ email: email, name: name, role: role, dept: dept, title: title, password: pass || HIS.accounts.DEMO_PASSWORD });
+          if (!made.ok) return made;
+          audit('Account created', made.account, null, made.account.email + ' \u00b7 ' + roleLabel(role));
+          // Link after creation: create() takes patientId, but going through linkAccount keeps the
+          // one-patient-one-account rule and the audit entry in a single place.
+          var pidNew = String(f.get('patientId') || '');
+          if (role === 'patient' && pidNew) {
+            var ln = HIS.registry.linkAccount(made.account.id, pidNew);
+            if (!ln.ok) return ln;
           }
-        } else if (a.patientId) {
-          HIS.registry.linkAccount(a.id, null);
-          changes.push('patient ' + a.patientId + ' \u2192 \u2014');
+          successMessage = 'Account created for ' + made.account.email;
+        } else {
+          if (pass) {
+            var rp = HIS.accounts.setPassword(a.id, pass);
+            if (!rp.ok) return rp;
+            audit('Password reset', a, null, 'reset required');
+          }
+          var changes = [];
+          if (a.name !== name) changes.push('display name “' + a.name + '” → “' + name + '”');
+
+          if (a.role !== role) changes.push(roleLabel(a.role) + ' \u2192 ' + roleLabel(role));
+          if ((a.dept || '') !== dept) changes.push('dept ' + (a.dept || '\u2014') + ' \u2192 ' + (dept || '\u2014'));
+          if ((a.title || '') !== title) changes.push('title “' + (a.title || '\u2014') + '” \u2192 “' + (title || '\u2014') + '”');
+          if (a.status !== status) changes.push(a.status + ' \u2192 ' + status);
+          var up = HIS.accounts.update(a.id, { name: name, role: role, dept: dept, title: title, status: status });
+          if (!up.ok) return up;
+          // Patient link: validated by registry.linkAccount (refuses a second claimant).
+          if (role === 'patient') {
+            var pid = String(f.get('patientId') || '');
+            if ((a.patientId || '') !== pid) {
+              var lr = HIS.registry.linkAccount(a.id, pid || null);
+              if (!lr.ok) return lr;
+              changes.push('patient ' + (a.patientId || '\u2014') + ' \u2192 ' + (pid || '\u2014'));
+            }
+          } else if (a.patientId) {
+            var unlink = HIS.registry.linkAccount(a.id, null);
+            if (!unlink.ok) return unlink;
+            changes.push('patient ' + a.patientId + ' \u2192 \u2014');
+          }
+          if (changes.length) audit('Account updated', up.account, a.role, changes.join('; '));
+          successMessage = changes.length || pass ? 'Account updated.' : 'No changes to save.';
         }
-        if (changes.length) audit('Account updated', up.account, a.role, changes.join('; '));
-        HIS.kit.toast(changes.length || pass ? 'Account updated.' : 'No changes to save.');
-      }
+        return { ok: true, message: successMessage };
+      });
+      if (!saved.ok) { err.textContent = saved.error; return; }
+      HIS.kit.toast(saved.message);
       close();
       render();
     };

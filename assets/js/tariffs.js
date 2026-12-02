@@ -154,7 +154,7 @@
   function roomCode(bedType) { return ROOM_CODES[bedType] || null; }
 
   function peso(n) {
-    return '\u20b1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return HIS.format.money(n || 0);
   }
   function actor() {
     var a = window.HIS && HIS.auth && HIS.auth.account();
@@ -172,4 +172,5 @@
     priceFor: priceFor, quote: quote, setPrice: setPrice,
     consultationCode: consultationCode, roomCode: roomCode
   };
+  HIS.tariffs.setPrice = HIS.store.atomic(HIS.tariffs.setPrice);
 })();

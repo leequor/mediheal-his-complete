@@ -65,35 +65,72 @@
   var VERSION = 1;
   var subs = {};
 
-  // localStorage, with an in-memory fallback for a browser that blocks it (private mode, a storage
-  // policy). The fallback keeps a single page working; it simply does not survive a reload.
+  // Read durable data even when the quota is full. A failed probe must never hide saved records,
+  // and an in-memory change must never be reported as a successful persistent save.
   var MEM = {};
-  var PROBE = null;
   var pending = null;
+  var pendingError = null;
+  var writeScope = null, commitBatch = null, coordinator = null, coordinatorFailed = false, requestId = 0, requests = {};
+  var coordinatorSource = document.currentScript && document.currentScript.src;
+  var revisionKey = '_mediheal_write_revision';
+  function coordinatorPort() {
+    if (coordinatorFailed || typeof window.SharedWorker !== 'function') return null;
+    if (coordinator) return coordinator.port;
+    try {
+      coordinator = new window.SharedWorker(coordinatorSource ? new URL('storage-coordinator.js', coordinatorSource).href : 'assets/js/storage-coordinator.js', 'mediheal-storage');
+      coordinator.port.onmessage = function (e) { var callback = requests[e.data.id]; if (callback) { delete requests[e.data.id]; callback.resolve(e.data); } };
+      coordinator.onerror = function () { coordinatorFailed = true; Object.keys(requests).forEach(function (id) { requests[id].reject(new Error('The local save coordinator is unavailable. Reload before retrying.')); delete requests[id]; }); };
+      coordinator.port.start();
+      return coordinator.port;
+    } catch (e) { coordinatorFailed = true; return null; }
+  }
+  function coordinate(type, values, revision, reset) {
+    var port = coordinatorPort();
+    if (coordinatorFailed) return Promise.reject(new Error('The local save coordinator is unavailable. Reload before retrying.'));
+    if (!port) return Promise.resolve({ values: {} });
+    return new Promise(function (resolve, reject) {
+      var id = ++requestId;
+      var timer = setTimeout(function () { delete requests[id]; reject(new Error('The local save coordinator did not respond. Reload before retrying.')); }, 5000);
+      requests[id] = { resolve: function (r) { clearTimeout(timer); resolve(r); }, reject: function (e) { clearTimeout(timer); reject(e); } };
+      port.postMessage({ id: id, type: type, values: values, revision: revision, reset: reset });
+    });
+  }
+  function publish(values) {
+    try { var port = coordinatorPort(); if (port) port.postMessage({ type: 'publish', values: values }); }
+    catch (e) { coordinatorFailed = true; document.dispatchEvent(new CustomEvent('his:refresh-error', { detail: 'Your change was saved. Reload before making another change so other tabs can synchronize.' })); }
+  }
+  function noteWrite(key, value, before) {
+    if (writeScope) {
+      if (!Object.prototype.hasOwnProperty.call(writeScope.before, key)) writeScope.before[key] = before;
+      writeScope.values[key] = value;
+      if (value === writeScope.before[key]) delete writeScope.changed[key];
+      else writeScope.changed[key] = value;
+    }
+    else if (commitBatch) commitBatch[key] = value;
+    else { var values = {}; values[key] = value; publish(values); }
+  }
   function bucket() {
     try {
       var l = window.localStorage;
-      if (!l) return null;
-      // A storage that is present but refuses writes is worse than none: probe once, then fall back.
-      if (PROBE === null) { PROBE = true; try { l.setItem('mh_probe', '1'); l.removeItem('mh_probe'); } catch (e) { PROBE = false; } }
-      return PROBE ? l : null;
+      return l || null;
     } catch (e) { return null; }
   }
   function rawGet(key) {
     if (pending && Object.prototype.hasOwnProperty.call(pending, key)) return pending[key];
+    if (writeScope && Object.prototype.hasOwnProperty.call(writeScope.values, key)) return writeScope.values[key];
     var s = bucket();
     if (s) { try { return s.getItem(key); } catch (e) { return null; } }
     return Object.prototype.hasOwnProperty.call(MEM, key) ? MEM[key] : null;
   }
   function rawSet(key, value) {
     var s = bucket();
-    if (s) { try { s.setItem(key, value); return true; } catch (e) { return false; } }
-    MEM[key] = value; return true;
+    if (s) { try { var before = writeScope ? rawGet(key) : null; s.setItem(key, value); noteWrite(key, value, before); return true; } catch (e) { return false; } }
+    return false;
   }
   function rawRemove(key) {
     var s = bucket();
-    if (s) { try { s.removeItem(key); } catch (e) { /* nothing to do */ } }
-    delete MEM[key];
+    if (s) { try { var before = writeScope ? rawGet(key) : null; s.removeItem(key); delete MEM[key]; noteWrite(key, null, before); return true; } catch (e) { return false; } }
+    return false;
   }
 
   // A stored value is only usable if it has the shape the caller asked for. sessionStorage can hold
@@ -132,18 +169,25 @@
   }
   function set(key, value) {
     try {
-      if (pending) { pending[key] = JSON.stringify(value); return true; }
-      if (!rawSet(key, JSON.stringify(value))) throw new Error('Storage is full or unavailable. Your change was not saved.');
+      var raw = JSON.stringify(value);
+      if (typeof raw !== 'string') throw new Error('The value could not be saved as JSON.');
+      if (pending) { pending[key] = raw; return true; }
+      if (!rawSet(key, raw)) throw new Error('Storage is full or unavailable. Your change was not saved.');
       emit(key, value); return true;
     } catch (e) {
+      if (pending) pendingError = e.message || 'The change could not be saved.';
       document.dispatchEvent(new CustomEvent('his:storage-error', { detail: 'Storage is full or unavailable. Your change was not saved. Keep this page open and free storage before retrying.' }));
       return false;
     }
   }
   function remove(key) {
-    if (pending) { pending[key] = null; return; }
-    rawRemove(key);
+    if (pending) { pending[key] = null; return true; }
+    if (!rawRemove(key)) {
+      document.dispatchEvent(new CustomEvent('his:storage-error', { detail: 'Storage is unavailable. The record was not removed. Please retry when storage is available.' }));
+      return false;
+    }
     emit(key, undefined);
+    return true;
   }
   // Stage a domain operation, including its audit/charge writes, before committing any key.
   // On a write failure restore prior bytes; callers receive failure and keep their form open.
@@ -151,30 +195,76 @@
   function transaction(fn) {
     if (pending) return fn();
     pending = {};
-    var result, staged;
-    try { result = fn(); staged = pending; }
-    catch (e) { pending = null; return { ok: false, error: e.message || 'The change could not be saved.' }; }
+    pendingError = null;
+    var result, staged, stageError;
+    try { result = fn(); staged = pending; stageError = pendingError; }
+    catch (e) { pending = null; pendingError = null; return { ok: false, error: e.message || 'The change could not be saved.' }; }
     pending = null;
+    pendingError = null;
+    if (stageError) return { ok: false, error: stageError };
     if (result && result.ok === false) return result;
     var before = {}, written = [], keys = Object.keys(staged);
+    commitBatch = {};
     for (var i = 0; i < keys.length; i++) {
       var key = keys[i]; before[key] = rawGet(key);
-      if (staged[key] === null) rawRemove(key);
-      else if (!rawSet(key, staged[key])) {
-        written.reverse().forEach(function (k) { if (before[k] === null) rawRemove(k); else rawSet(k, before[k]); });
-        document.dispatchEvent(new CustomEvent('his:storage-error', { detail: 'Storage is full or unavailable. Your change was not saved. Free storage and retry.' }));
-        return { ok: false, error: 'The change could not be saved. Free storage and retry.' };
+      var saved = staged[key] === null ? rawRemove(key) : rawSet(key, staged[key]);
+      if (!saved) {
+        var restored = true;
+        written.reverse().forEach(function (k) { var ok = before[k] === null ? rawRemove(k) : rawSet(k, before[k]); if (!ok) restored = false; });
+        var message = restored ? 'The change could not be saved. Free storage and retry.' : 'Storage access changed while saving. Some changes may have been written. Keep this page open and review the records before retrying.';
+        if (!writeScope) publish(commitBatch);
+        commitBatch = null;
+        document.dispatchEvent(new CustomEvent('his:storage-error', { detail: message }));
+        return { ok: false, error: message, partial: !restored };
       }
       written.push(key);
     }
+    if (!writeScope) publish(commitBatch);
+    commitBatch = null;
     keys.forEach(function (k) { emit(k, staged[k] === null ? undefined : JSON.parse(staged[k])); });
     return result;
   }
   function atomic(fn) { return function () { var args = arguments; return transaction(function () { return fn.apply(null, args); }); }; }
+  // UI commands and callers that may run in multiple tabs acquire this browser-wide lock before
+  // invoking the synchronous domain API. No localStorage spinlock or early success is used.
+  function exclusive(fn) {
+    if (window.navigator && window.navigator.locks && window.navigator.locks.request) return window.navigator.locks.request('mediheal-record-write', { mode: 'exclusive' }, async function () {
+      var checkpoint = await coordinate('read');
+      var storage = bucket(), nativeRevision = storage ? storage.getItem(revisionKey) : null;
+      // Only bridge a demonstrably older browser snapshot. Matching revisions mean native
+      // localStorage is authoritative, including an intentional remove or external repair.
+      // A missing/foreign revision means storage was cleared/replaced, never resurrect it.
+      var stale = checkpoint.revision && checkpoint.revision !== nativeRevision && (checkpoint.previous || []).indexOf(nativeRevision) !== -1;
+      if (!stale && checkpoint.revision && checkpoint.revision !== nativeRevision) {
+        await coordinate('publish', {}, nativeRevision, true);
+      } else if (checkpoint.revision && checkpoint.revision === nativeRevision && storage) {
+        var repaired = {};
+        Object.keys(checkpoint.values || {}).forEach(function (key) { var value = storage.getItem(key); if (value !== checkpoint.values[key]) repaired[key] = value; });
+        if (Object.keys(repaired).length) {
+          nativeRevision = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+          storage.setItem(revisionKey, nativeRevision);
+          await coordinate('publish', repaired, nativeRevision, false);
+        }
+      }
+      writeScope = { values: stale ? checkpoint.values || {} : {}, changed: {}, before: {}, reset: false };
+      try {
+        var result = await fn();
+        if (Object.keys(writeScope.changed).length) {
+          var revision = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+          if (!storage) throw new Error('Storage became unavailable after saving. Review the records before retrying.');
+          storage.setItem(revisionKey, revision);
+          await coordinate('publish', writeScope.changed, revision, writeScope.reset);
+        }
+        return result;
+      } catch (e) { if (Object.keys(writeScope.changed).length) e.mayBeSaved = true; throw e; }
+      finally { writeScope = null; }
+    });
+    return Promise.resolve().then(fn);
+  }
   // Read-modify-write in one call: update('mh_x', [], rows => { rows.push(r); return rows; })
-  function update(key, fallback, fn) { var v = fn(get(key, fallback)); set(key, v); return v; }
+  function update(key, fallback, fn) { var v = fn(get(key, fallback)); return set(key, v) ? v : false; }
   function on(key, fn) { (subs[key] = subs[key] || []).push(fn); }
-  function emit(key, value) { (subs[key] || []).forEach(function (fn) { fn(value); }); }
+  function emit(key, value) { (subs[key] || []).forEach(function (fn) { try { fn(value); } catch (e) { document.dispatchEvent(new CustomEvent('his:refresh-error', { detail: 'Your change was saved, but this screen could not refresh. Reload the page to see the saved data.' })); } }); }
   function names() { return KEYS; }
   function list() { return Object.keys(KEYS).map(function (k) { return KEYS[k]; }); }
   function snapshot() {
@@ -186,6 +276,7 @@
     return out;
   }
   function reset(opts) {
+    return transaction(function () {
     var owner = opts && opts.includeOwner;
     var patients = !owner ? get(KEYS.patients, []).filter(function (p) { return p.ownerEntered || p.createdBy === 'Patient self-registration'; }) : [];
     var accounts = !owner ? get(KEYS.accounts, []).filter(function (a) { return a.seeded === false && a.role === 'patient' && patients.some(function (p) { return p.id === a.patientId; }); }) : [];
@@ -195,11 +286,13 @@
     });
     if (patients.length) set(KEYS.patients, patients);
     if (accounts.length) set(KEYS.accounts, accounts);
+    return { ok: true };
+    });
   }
 
   HIS.store = {
     version: VERSION, KEY: KEYS,
     get: get, set: set, remove: remove, update: update, on: on,
-    names: names, list: list, snapshot: snapshot, reset: reset, transaction: transaction, atomic: atomic
+    names: names, list: list, snapshot: snapshot, reset: reset, transaction: transaction, atomic: atomic, exclusive: exclusive
   };
 })();

@@ -656,7 +656,7 @@ await page.waitForTimeout(400);
   // Drive the real payslip dialog and read what it prints.
   await page.goto(BASE + '/payroll.html', { waitUntil: 'load' });
   await page.waitForTimeout(400);
-  await page.click('[data-slip]');
+  await page.click('[data-slip=\"EMP-001\"]');
   await page.waitForTimeout(250);
   const r = await page.evaluate(() => {
     const text = document.querySelector('.pr-modal').innerText;

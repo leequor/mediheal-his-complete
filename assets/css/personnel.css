@@ -3,6 +3,7 @@
 .pe{height:1262px;min-height:0}
 #pec{position:absolute;left:0;top:0;width:0;height:0}
 #pec *{box-sizing:border-box}
+.pe-overview,.pe-directory,.pe-profile{display:contents}
 .pe-a{position:absolute;white-space:nowrap}
 .pe-t{margin:0;font:700 36px/45.36px Outfit,sans-serif;color:#15405a}
 .pe-d{font:400 14px/16.94px Inter,sans-serif;color:#6f8890}

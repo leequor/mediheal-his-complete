@@ -50,7 +50,9 @@
     ['accounting@mediheal.test', 'Ana Villanueva', 'accounting', 'Accounting', 'Payroll Accountant', null],
     ['department.head@mediheal.test', 'Dr. Marc Laureta', 'depthead', 'Orthopedics', 'Department Head', null, 'EMP-003'],
     ['auditor@mediheal.test', 'Ferdinand Yap', 'auditor', 'Compliance', 'Compliance Auditor', null],
-    ['patient@mediheal.test', 'Isabel Geliz V. Ramos', 'patient', 'Patient', 'Patient', 'PT-99213']
+    ['patient@mediheal.test', 'Isabel Geliz V. Ramos', 'patient', 'Patient', 'Patient', 'PT-99213'],
+    // Append so existing seed IDs remain stable; migration allocates the next free ID.
+    ['cashier@mediheal.test', 'Aileen Ramos', 'cashier', 'Billing', 'Cashier', null]
   ];
 
   function seed() {
@@ -77,6 +79,10 @@
 
   function all() {
     var rows = HIS.store.get(KEY, null);
+    if (Array.isArray(rows)) {
+      var valid = rows.filter(function (a) { return a && typeof a === 'object' && typeof a.id === 'string' && typeof a.name === 'string' && typeof a.email === 'string' && typeof a.role === 'string'; });
+      if (valid.length !== rows.length) { rows = valid; HIS.store.set(KEY, rows); }
+    }
     if (!Array.isArray(rows) || !rows.length) {
       rows = seed();
       HIS.store.set(KEY, rows);
@@ -214,4 +220,5 @@
     verify: verify, create: create, update: update, setPassword: setPassword,
     touchLogin: touchLogin, stats: stats
   };
+  ['create', 'update', 'setPassword', 'touchLogin'].forEach(function (name) { HIS.accounts[name] = HIS.store.atomic(HIS.accounts[name]); });
 })();
