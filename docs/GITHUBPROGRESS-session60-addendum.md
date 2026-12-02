@@ -37,3 +37,5 @@
 - Required brainstorming builder review completed in subagent session `ses_dca918bafffeDvK01TGIS80KXL`: “nothing important left”. Added an explicitly proposal-only status note without removing earlier status text.
 - Documentation whitespace checks passed (`git diff --check` for tracked notes; `git diff --cached --check` for the new spec). No product code, patient records or live site changed; runtime/visual/domain tests are reserved for implementation. No push or deployment.
 - Next: owner reviews/approves the written proposal, then invoke writing-plans and implement the approved scope.
+
+2026-12-02 Asia/Manila — Turn 4 start: owner said “go”, approving the written grouped portal/history design for implementation and verification. Build in the existing isolated preview worktree, preserve unrelated work, and proceed through the implementation plan without another process approval request.
