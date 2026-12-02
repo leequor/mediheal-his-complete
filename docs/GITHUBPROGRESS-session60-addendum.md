@@ -1,0 +1,3 @@
+# Session 60 — Patient portal organization and longitudinal activity
+
+2026-12-02 Asia/Manila — Start: owner asks to make the patient-facing Medical Record and My Profile easier to navigate and to enrich the linked patient with prior appointments, billing and related history. Preserve the existing patient POV, synthetic-only data policy, authorization boundaries, source-store ownership, ledger calculations and locked visual identity. Existing portal views already read appointments, invoices, transactions and clinical records through their domain APIs; confirm how new past activity should be represented before implementation.
