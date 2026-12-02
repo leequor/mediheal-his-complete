@@ -283,3 +283,11 @@ This entry supersedes the earlier proposal-only statement at the top for this fe
 510 domain/interaction assertions passed across ten suites; smoke covered 28 clean routes and design lint reported 26 pages/0 findings. The independent review's stale retry display and Manila-date sort defects have failing-then-passing regression proof. Desktop/phone/expanded/empty/restricted screenshots were inspected; 320px reflow passes. Historical visual comparisons were skipped for absent baseline images. A transient five-second profile-actions readiness timeout remains an intermittent test-harness limitation; the complete private-server rerun passed 41/41.
 
 Preview: http://127.0.0.1:8770/ (portal.js verified against worktree bytes). No push or deployment; the published release entries above remain the live-release authority. This remains a fictional-data, browser-local demonstration. Details: GITHUBPROGRESS-session60-addendum.md.
+
+## Patient portal hierarchy cleanup — 2026-12-02 (local)
+
+The owner's approved current-care-first redesign is implemented locally. Medical Record now has one highlighted visit/diagnosis/next-step summary, exposed allergy severity/critical results, quieter supporting rows and separate background/history. My Profile has consolidated contacts, labeled PhilHealth/HMO coverage and one correction shortcut. Existing displayed information and guardian/document scopes are preserved.
+
+Fresh verification: grouped history **107/107**, patient history **40/40**, portal **41/41** (188 assertions); smoke **28 routes clean**; design lint **26 pages/0 findings**. Desktop/390px/320px, expanded, empty and restricted screenshots were inspected; independent review found no introduced defects and compared displayed values across 13 patients. Historical pixel comparisons all skipped for missing PNG baselines. Existing intermediate-width laboratory-table clipping remains; full accessibility conformance and human acceptance are unverified.
+
+Preview `http://127.0.0.1:8770/` serves JS/CSS identical to this worktree. Local commit only, no push or deployment. Published-release entries above remain the live authority. This entry supersedes proposal/awaiting-implementation wording for the hierarchy cleanup only; details and evidence are in `GITHUBPROGRESS-session60-addendum.md`.

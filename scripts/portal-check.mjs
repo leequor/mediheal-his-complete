@@ -213,6 +213,7 @@ async function open(ctx) {
   await page.evaluate(async (pw) => { HIS.auth.attempt('patient@mediheal.test', pw, true); }, DEMO);
   await page.goto(BASE + '/portal.html#medical', { waitUntil: 'load' });
   await page.waitForTimeout(500);
+  await page.getByText('View consultation and recorded vital signs', { exact: true }).click();
   let t = await page.evaluate(() => document.querySelector('#pt-stage').innerText);
   ok('medical record shows the consultation', /chief complaint/i.test(t));
   ok('medical record shows the treatment diagnosis', /Acute coronary syndrome/.test(t));

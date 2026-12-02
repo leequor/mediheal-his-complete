@@ -96,8 +96,7 @@
   function allows(ctx, scope) { return HIS.registry.portalAllows(ctx.patient.id,scope); }
   function restriction() { return empty('Not authorized for this information', 'Choose an available section or contact Registration about your access.'); }
   function disclosure(title, body) {
-    return "<details data-secondary"+(window.matchMedia('(min-width: 901px)').matches ? ' open' : '')+
-      "><summary>"+esc(title)+"</summary><div class='pt-disclosure-body'>"+body+'</div></details>';
+    return "<details data-secondary><summary>"+esc(title)+"</summary><div class='pt-disclosure-body'>"+body+'</div></details>';
   }
   function group(id, title, body, action) {
     return "<section class='pt-record-group'><h2 id='"+id+"'>"+esc(title)+'</h2>'+(action || '')+"<div class='pt-group-grid'>"+body+'</div></section>';
@@ -336,14 +335,26 @@
       var heading=panel.querySelector('h2');
       if (heading && heading.textContent === 'Medication administration') secondaryBlock(panel,'View recorded doses');
       if (heading && /^Consultation /.test(heading.textContent)) {
-        var body=panel.querySelector('.pt-block-b'), detail=document.createElement('div');
-        // Preserve complaint/assessment on the surface; disclose the existing vitals/visit rows.
-        Array.prototype.slice.call(body.children).slice(1).forEach(function (n) { detail.appendChild(n); });
-        if (detail.children.length) body.insertAdjacentHTML('beforeend',disclosure('Vital signs and visit details',detail.innerHTML));
+        panel.querySelector('.pt-block-b').insertAdjacentHTML('afterbegin',"<p class='pt-group-note'>"+esc(c.rec.upd || 'Update date not recorded')+'</p>');
+        secondaryBlock(panel,'View consultation and recorded vital signs');
       }
       subheadings(panel); panel.remove();
     });
     var chart=HIS.patientHistory.get(p.id), bg=chart && chart.background;
+    var careOrder=['Laboratory results','Prescriptions','Treatment plan','Consultation','Medication administration'];
+    panels.sort(function (a,b) {
+      function rank(node) { var title=node.querySelector('h3').textContent; return careOrder.findIndex(function (name) { return title.indexOf(name)===0; }); }
+      return rank(a)-rank(b);
+    });
+    panels.forEach(function (panel) {
+      var heading=panel.querySelector('h3');
+      if (heading.textContent==='Treatment plan' && chart) {
+        var diagnosis=chart.present.find(function (r) { return r[0]==='Recorded diagnosis / plan'; });
+        var row=panel.querySelector('.pt-kv > div');
+        if (row && diagnosis && row.querySelector('dd').textContent===diagnosis[1]) row.remove();
+      }
+      if (/^Consultation/.test(heading.textContent)) heading.textContent='Consultation details';
+    });
     var pairs=function (rows) { return "<dl class='pt-kv'>"+rows.map(function (r) { return '<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1] || 'Not recorded')+'</dd></div>'; }).join('')+'</dl>'; };
     var background=block('Medical and family history', bg ? pairs([['Medical history',p.conditions || bg.medical],['Surgical history',bg.surgical],['Family history',bg.family]]) : empty('Background history not recorded','Your care team can document this during assessment.'));
     background+=block('Lifestyle, prevention and support',disclosure('View background details',bg ? pairs([['Lifestyle',bg.social],['Prevention',bg.prevention],['Support',bg.support]]) : '<p>Not recorded.</p>'));
@@ -356,10 +367,17 @@
         (v.summary ? '<p>'+esc(v.summary)+'</p>' : '')+
         (bill ? "<div class='pt-visit-billing'><span>"+esc(bill.id)+' · '+esc(HIS.ledger.statusOf(bill))+"</span><button type='button' class='pt-link' data-invoice='"+esc(bill.id)+"'>View statement</button></div>"+disclosure('Billing details','<p>Total charges '+money(HIS.ledger.invoiceAmount(bill))+' · Payments '+money(HIS.ledger.paidOf(bill))+' · Amount due '+money(Math.max(0,HIS.ledger.balanceOf(bill)))+'</p>') : '')+'</li>';
     }).join('')+'</ol>' : empty('No previous visits recorded','Your completed visits will appear here.');
-    var careSummary=block('Recorded care and next step',pairs(chart ? chart.present.filter(function (r) { return ['Recorded diagnosis / plan','Recorded next step','Latest recorded observations'].indexOf(r[0])>=0; }) : []));
+    var currentEncounter=chart && chart.encounters.filter(function (e) { return e.status==='open'; })[0];
+    var careSummary="<section class='pt-current-summary' aria-label='Current visit summary'><div class='pt-current-heading'><h3>Latest recorded care</h3><span>"+(currentEncounter ? 'Visit '+esc(manilaDate(currentEncounter.openedAt))+' · '+esc(p.status || currentEncounter.status) : 'No open visit recorded')+'</span></div>'+pairs(chart ? chart.present.filter(function (r) { return ['Reason for visit','Recorded diagnosis / plan','Recorded next step','Care team'].indexOf(r[0])>=0; }) : [])+'</section>';
     var summaryRoot=document.createElement('div'); summaryRoot.innerHTML=careSummary; subheadings(summaryRoot);
+    var observations=block('Latest observations',pairs(chart ? chart.present.filter(function (r) { return r[0]==='Latest recorded observations'; }) : []));
+    var observationRoot=document.createElement('div'); observationRoot.innerHTML=observations; subheadings(observationRoot);
+    // The registry allergy stays in the page identity line; keep reaction/severity exposed here.
+    var allergyRows=c && c.rec ? (c.rec.s2 || []).filter(function (r) { return /allerg/i.test(r[0]); }) : [];
+    if (!allergyRows.length) allergyRows=[['Allergies (registry)',p.allergies || 'None recorded']];
+    var allergyRoot=document.createElement('div'); allergyRoot.innerHTML=block('Allergies',pairs(allergyRows)); subheadings(allergyRoot);
     return source.innerHTML+index([['pt-current','Current care'],['pt-background','Health background'],['pt-history','Visit history']])+
-      group('pt-current','Current care',summaryRoot.innerHTML+panels.map(function (n) { return n.outerHTML; }).join(''))+
+      group('pt-current','Current care',summaryRoot.innerHTML+allergyRoot.innerHTML+observationRoot.innerHTML+panels.map(function (n) { return n.outerHTML; }).join(''))+
       "<div data-patient-history='"+esc(p.id)+"'>"+group('pt-background','Health background',"<p class='pt-group-note'>"+(bg ? 'Sample history · all entries fictional. ' : '')+'Home medicines are reported history, separate from prescription orders.</p>'+bgRoot.innerHTML)+
       group('pt-history','Visit history',timeline)+'</div>';
   };
@@ -485,6 +503,12 @@
       '<div><dt>Allergies</dt><dd>' + esc(p.allergies || 'None recorded') + '</dd></div>' +
       '</dl>');
 
+    h += block('Emergency contact', "<dl class='pt-kv'>" +
+      '<div><dt>Name</dt><dd>' + esc(em.name || '\u2014') + '</dd></div>' +
+      '<div><dt>Relationship</dt><dd>' + esc(em.relation || '\u2014') + '</dd></div>' +
+      '<div><dt>Mobile</dt><dd>' + esc(em.mobile || '\u2014') + '</dd></div>' +
+      '</dl>');
+
     h += block('Address', "<dl class='pt-kv'>" +
       '<div><dt>Street</dt><dd>' + esc(ad.street || '\u2014') + '</dd></div>' +
       '<div><dt>Barangay</dt><dd>' + esc(ad.barangay || '\u2014') + '</dd></div>' +
@@ -494,17 +518,13 @@
       '<div><dt>Postal code</dt><dd>' + esc(ad.zip || '\u2014') + '</dd></div>' +
       '</dl>');
 
-    h += block('Emergency contact', "<dl class='pt-kv'>" +
-      '<div><dt>Name</dt><dd>' + esc(em.name || '\u2014') + '</dd></div>' +
-      '<div><dt>Relationship</dt><dd>' + esc(em.relation || '\u2014') + '</dd></div>' +
-      '<div><dt>Mobile</dt><dd>' + esc(em.mobile || '\u2014') + '</dd></div>' +
-      '</dl>');
-
-    if (allows(ctx,'billing')) h += block('Coverage', "<dl class='pt-kv'>" +
+    if (allows(ctx,'billing')) h += block('PhilHealth', "<dl class='pt-kv'>" +
       '<div><dt>PhilHealth number</dt><dd>' + esc(ph.no || '\u2014') + '</dd></div>' +
       '<div><dt>Membership category</dt><dd>' + esc(ph.category || '\u2014') + '</dd></div>' +
       '<div><dt>Eligibility</dt><dd>' + statusBadge(ph.eligibility || 'Not checked') + '</dd></div>' +
       '<div><dt>Dependents</dt><dd>' + esc(ph.dependents != null ? ph.dependents : '\u2014') + '</dd></div>' +
+      '</dl>');
+    if (allows(ctx,'billing')) h += block('HMO', "<dl class='pt-kv'>" +
       '<div><dt>HMO provider</dt><dd>' + esc(hm.provider || 'None') + '</dd></div>' +
       '<div><dt>HMO status</dt><dd>' + statusBadge(hm.status || 'None') + '</dd></div>' +
       '</dl>');
@@ -545,13 +565,13 @@
       var title=panel.querySelector('h2').textContent;
       if (title==='Address') secondaryBlock(panel,'View address');
       subheadings(panel);
-      (title==='Coverage' ? coverage : /Request a correction|Your requests/.test(title) ? requests : personal).push(panel.outerHTML);
+      (/^(PhilHealth|HMO)$/.test(title) ? coverage : /Request a correction|Your requests/.test(title) ? requests : personal).push(panel.outerHTML);
       panel.remove();
     });
     var correction="<button type='button' class='pt-link pt-group-action' data-info-section='pt-corrections'>Request a correction</button>";
     return source.innerHTML+index([['pt-personal','Personal & contact'],['pt-coverage','Coverage'],['pt-corrections','Correction requests']])+
       group('pt-personal','Personal & contact',personal.join(''),correction)+
-      group('pt-coverage','Coverage',coverage.join('') || restriction(),allows(ctx,'billing') ? correction : '')+
+      group('pt-coverage','Coverage',coverage.join('') || restriction())+
       group('pt-corrections','Correction requests',requests.join(''));
   };
 

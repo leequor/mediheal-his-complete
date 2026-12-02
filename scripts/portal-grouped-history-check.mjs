@@ -181,14 +181,44 @@ try {
   }
   await go(page,'portal.html#medical');
   check('medical record has three navigable groups',await page.locator('.pt-record-group > h2').count()===3);
+  const care=await page.evaluate(()=>{
+    const chart=HIS.patientHistory.get('PT-99213'), summary=document.querySelector('.pt-current-summary');
+    const current=chart.encounters.find(e=>e.status==='open');
+    const exposed=[...document.querySelectorAll('#pt-stage dt,#pt-stage dd')].filter(n=>!n.closest('details')).map(n=>n.textContent);
+    return {summary:summary?.innerText || '',count:document.querySelectorAll('.pt-current-summary').length,
+      expected:chart.present.filter(r=>['Reason for visit','Recorded diagnosis / plan','Recorded next step','Care team'].includes(r[0])),
+      status:chart.patient.status,date:current&&HIS.format.date(current.openedAt),exposed,
+      allergies:HIS.consult.pts.find(p=>p.id==='PT-99213').rec.s2.filter(r=>/allerg/i.test(r[0]))};
+  });
+  check('one prominent current summary retains canonical reason diagnosis next step and care team',care.count===1&&care.expected.every(r=>care.summary.includes(r[1])));
+  check('summary identifies the actual recorded visit date and status',care.summary.includes(care.date)&&care.summary.includes(care.status));
+  check('diagnosis is not repeated in equally prominent supporting care',care.exposed.filter(v=>v===care.expected.find(r=>r[0]==='Recorded diagnosis / plan')[1]).length===1);
+  check('consultation allergy and severity remain outside closed details',care.allergies.every(r=>care.exposed.includes(r[1])));
+  check('critical released result remains exposed',await page.getByRole('cell',{name:'Critical',exact:true}).isVisible()&&await page.getByRole('cell',{name:'0.42 ng/mL',exact:true}).isVisible());
+  check('desktop secondary details start closed',await page.locator('details[data-secondary][open]').count()===0);
+  const consultation=page.locator('.pt-block').filter({has:page.getByRole('heading',{name:'Consultation details',exact:true})});
+  check('supporting consultation uses one labeled disclosure',await consultation.locator('details').count()===1);
+  check('all unique consultation values remain reachable',await page.evaluate(()=>{
+    const rec=HIS.consult.pts.find(p=>p.id==='PT-99213').rec,text=document.querySelector('#pt-stage').textContent;
+    return [rec.upd,...rec.s1.concat(rec.s2,rec.s3).map(r=>r[1])].every(v=>text.includes(v));
+  }));
   check('three shared visits appear once rather than duplicating background summaries',await page.locator('[data-visit-key]').count()===3);
   const statement=page.locator('[data-invoice]').first(), billId=await statement.getAttribute('data-invoice');
+  check('timeline statement has a comfortable pointer target',(await statement.boundingBox()).height>=24);
   await statement.click();
   await page.waitForFunction(id=>document.activeElement?.closest('[data-bill]')?.dataset.bill===id,billId);
   check('timeline statement opens and focuses its matching invoice',await page.locator('[data-bill="'+billId+'"]').count()===1);
   await go(page,'portal.html#me');
   check('profile has three navigable groups',await page.locator('.pt-record-group > h2').count()===3);
+  check('profile offers one correction shortcut',await page.locator('.pt-group-action[data-info-section="pt-corrections"]').count()===1);
+  check('coverage labels distinguish PhilHealth and HMO',await page.locator('.pt-record-group:has(> #pt-coverage) h3').allTextContents().then(t=>JSON.stringify(t)===JSON.stringify(['PhilHealth','HMO'])));
+  check('all patient contact address emergency and coverage values remain reachable',await page.evaluate(()=>{
+    const p=HIS.registry.byId('PT-99213'),text=document.querySelector('#pt-stage').textContent;
+    return [p.name,HIS.format.date(p.dob),p.mobile,p.email,p.sex,p.civil,p.bloodType,p.allergies,...Object.values(p.address),...Object.values(p.emergency),p.philhealth.no,p.philhealth.category,p.philhealth.eligibility,p.philhealth.dependents,p.hmo.provider,p.hmo.status].filter(v=>v!=null).every(v=>text.includes(String(v)));
+  }));
   await page.locator('[data-info-section="pt-corrections"]').first().click();
+  await page.locator('#pt-req-send').click();
+  check('empty correction request shows validation without saving',await page.locator('#pt-req-err').innerText().then(t=>t.length>0)&&await page.evaluate(()=>HIS.requests.forPatient('PT-99213').length===0));
   await page.locator('#pt-req').fill('Please review my mobile contact details.');
   await page.locator('#pt-req-send').click();
   check('correction request remains visible after submission',(await page.locator('#pt-stage').innerText()).includes('Please review my mobile contact details.'));
@@ -199,6 +229,7 @@ try {
       await go(page,'portal.html#'+view);
       check(view+' reflows at '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       check(view+' has no clipped record text at '+width,await page.evaluate(()=>![...document.querySelectorAll('.pt-record-group dt,.pt-record-group dd,.pt-record-group p,.pt-record-group h3')].some(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth+2)));
+      if(view==='medical') check('care summary and critical result stay exposed at '+width,await page.locator('.pt-current-summary').isVisible()&&await page.locator('.pt-tbl .pt-badge').filter({hasText:/^Critical$/}).isVisible());
       await page.screenshot({path:path.join(out,view+'-'+width+'.png'),fullPage:true});
       const targets=await page.locator('.pt-record-group > h2').evaluateAll(nodes=>nodes.map(n=>n.id));
       for(const id of targets) {
@@ -207,7 +238,7 @@ try {
       }
       await page.locator('details[data-secondary]').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
       check(view+' expanded details fit at '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&![...document.querySelectorAll('.pt-record-group dt,.pt-record-group dd,.pt-record-group p')].some(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth+2)));
-      if(width===390) await page.screenshot({path:path.join(out,view+'-expanded-390.png'),fullPage:true});
+      await page.screenshot({path:path.join(out,view+'-expanded-'+width+'.png'),fullPage:true});
     }
   }
   await go(page,'portal.html#medical');
@@ -230,6 +261,11 @@ try {
   await go(page,'portal.html#medical');
   check('medical-only guardian can read clinical facts',/migraine/i.test(await page.locator('#pt-stage').innerText()));
   check('medical-only guardian cannot read financial fields',await page.locator('[data-invoice]').count()===0&&!(await page.locator('#pt-stage').innerText()).includes('BL-8798'));
+  await page.setViewportSize({width:390,height:1000});
+  await page.screenshot({path:path.join(out,'restricted-medical-390.png'),fullPage:true});
+  await go(page,'portal.html#me');
+  check('medical-only profile preserves account distinction and hides coverage',await page.locator('.pt-banner').innerText().then(t=>t.includes('patient@mediheal.test'))&&await page.locator('.pt-record-group:has(> #pt-coverage) h3').count()===0);
+  await page.screenshot({path:path.join(out,'restricted-me-390.png'),fullPage:true});
   await go(page,'portal.html#docs');
   check('medical document grant cannot download billing or appointment records',await page.locator('[data-doc^="statement:"], [data-doc^="receipt:"], [data-doc^="slip:"]').count()===0);
   await page.screenshot({path:path.join(out,'restricted-documents.png'),fullPage:true});
@@ -253,7 +289,11 @@ try {
   const newPatient=await fresh.p.evaluate(()=>{const r=HIS.registry.create({first:'Empty',last:'Portalfixture',dob:'2000-05-02',type:'Outpatient'});HIS.accounts.update(HIS.accounts.byEmail('patient@mediheal.test').id,{patientId:r.patient.id});HIS.auth.attempt('patient@mediheal.test','MediHeal2026!',true);return r.patient.id;});
   await go(fresh.p,'portal.html#medical');
   check('new patient has honest empty visit history',await fresh.p.locator('[data-visit-key]').count()===0&&(await fresh.p.locator('#pt-stage').innerText()).includes('No previous visits recorded'));
+  check('empty care summary has no invented date or diagnosis',await fresh.p.locator('.pt-current-summary').innerText().then(t=>t.includes('No open visit recorded')&&!t.includes('Aug')&&!t.includes('Chest pain')));
+  await fresh.p.setViewportSize({width:390,height:1000});
   await fresh.p.screenshot({path:path.join(out,'new-patient-empty.png'),fullPage:true});
+  await go(fresh.p,'portal.html#me');
+  await fresh.p.screenshot({path:path.join(out,'new-profile-empty.png'),fullPage:true});
   await fresh.context.close();
   check('no page script errors',errors.length===0);
   await ctx.close();

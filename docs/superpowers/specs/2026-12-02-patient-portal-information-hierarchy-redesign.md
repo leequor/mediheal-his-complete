@@ -1,7 +1,7 @@
 # Patient portal information hierarchy cleanup
 
 Date: 2026-12-02
-Status: proposal awaiting owner approval
+Status: owner approved 2026-12-02; implementation authorized for local preview only
 
 ## Intent
 
