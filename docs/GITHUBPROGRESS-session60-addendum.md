@@ -28,3 +28,12 @@
 - Next: owner selects a layout, then prepare the concrete design proposal covering the page organization and additive shared-history migration.
 
 2026-12-02 Asia/Manila — Turn 3 start: owner selected option 1, grouped sections. Prepare a concrete design proposal for Medical Record, My Profile and Isabel's additive shared history; retain existing visual identity and access boundaries. Selection approves the approach; the written proposal is the next review artifact.
+
+## Turn 3 outcome — 2026-12-02
+
+- Created `docs/superpowers/specs/2026-12-02-patient-portal-grouped-history-design.md`: Medical Record has Current care, Health background and Visit history; My Profile has Personal & contact, Coverage and Correction requests. Existing navigation/tokens remain the authority, with native secondary disclosures and three group-level jump targets.
+- Proposed linking Isabel's existing 2026-08-12, 2026-05-19 and 2025-11-06 summaries to completed shared appointments/encounters and itemized historical invoices with posted Cash payments. Proposed opening amounts total PHP 4,300.00; no duplicate charge rows and no increase to outstanding balance. Amounts are proposals, not implementation or owner-approved prices.
+- Design records owner-module imports, source-key idempotency, collision-safe IDs, fresh/returning/partial/reset migration behavior, transaction/exclusive save boundaries and guardian scope checks for combined clinical/financial information and document actions.
+- Required brainstorming builder review completed in subagent session `ses_dca918bafffeDvK01TGIS80KXL`: “nothing important left”. Added an explicitly proposal-only status note without removing earlier status text.
+- Documentation whitespace checks passed (`git diff --check` for tracked notes; `git diff --cached --check` for the new spec). No product code, patient records or live site changed; runtime/visual/domain tests are reserved for implementation. No push or deployment.
+- Next: owner reviews/approves the written proposal, then invoke writing-plans and implement the approved scope.
