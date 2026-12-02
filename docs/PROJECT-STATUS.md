@@ -269,3 +269,7 @@ Historical harness totals above are not a current release result. Session 46 res
 | `docs/DATA-MODEL.md` | Every store, record shape and invariant |
 | `docs/DESIGN-LOCK.md` | The visual contract |
 | `docs/AUTH.md` | What the demo's auth is and is not |
+
+## Patient history enrichment — 2026-12-02
+
+Thirteen fictional patients now have explicit background history and dated prior visits; profiles, Consultation history, patient portal and profile PDF read an access-scoped projection of current owner-module records. New patients get no invented diagnoses or observations. Active guardian chart access requires the `medical` scope; revocation and billing-only scope are denied. Patient-history checks 39/0 (including PDF export), portal 40/0, clinical 53/0 and profile actions 41/0 pass; design lint 26 pages/zero findings, smoke 28 routes clean. See `PATIENT-HISTORY-2026-12-02.md` and `GITHUBPROGRESS-session59-addendum.md`. PDF handoff copy: `C:/Users/nekoc/OneDrive/Desktop/MediHeal_HIS_System_Design_Case_Study.pdf`. Feature code and local verification are ready; publication and live verification are pending.

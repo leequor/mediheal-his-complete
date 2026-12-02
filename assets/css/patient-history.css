@@ -1,0 +1,29 @@
+/* Addition (not in Figma). Flow content reuses the locked type, color and card tokens.
+   New content geometry is ESTIMATED from existing information/profile and portal cards. */
+.ph-chart{min-width:0;color:var(--body,#1c2b30);font:400 14px/1.6 Inter,sans-serif}
+.ph-chart>h2{margin:0 0 8px;color:var(--section,#1b4e6b);font:500 20px/1.35 Lexend,sans-serif}
+.ph-source{margin:0 0 16px;color:#526b79;max-width:90ch;font-size:13px;overflow-wrap:anywhere}
+.ph-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ph-panel{min-width:0;padding:24px;background:var(--card,#fff);border:1px solid var(--line,#c8dcea);border-radius:12px}
+.ph-wide{grid-column:1/-1}
+.ph-panel>h3{margin:0 0 16px;color:var(--section,#1b4e6b);font:500 18px/1.4 Lexend,sans-serif}
+.ph-panel h4{margin:12px 0 4px;font:600 14px/1.5 Inter,sans-serif;color:var(--section,#1b4e6b)}
+.ph-panel p{margin:8px 0;overflow-wrap:anywhere}
+.ph-kv{margin:0}
+.ph-kv>div{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--row-line,#e3edf3)}
+.ph-kv>div:first-child{padding-top:0}.ph-kv>div:last-child{padding-bottom:0;border-bottom:0}
+.ph-kv dt{min-width:0;font-weight:600;color:#526b79;overflow-wrap:anywhere}
+.ph-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.ph-list{margin:0;padding:0;list-style:none}
+.ph-list>li{padding:12px 0;border-bottom:1px solid var(--row-line,#e3edf3);overflow-wrap:anywhere}
+.ph-list>li:first-child{padding-top:0}.ph-list>li:last-child{padding-bottom:0;border-bottom:0}
+.ph-list b,.ph-list span{display:block}.ph-list span,.ph-provider{font-size:13px;color:#526b79;overflow-wrap:anywhere}
+.ph-timeline{list-style:none;padding:0;margin:0}
+.ph-timeline>li{border-left:2px solid var(--line,#c8dcea);padding:0 0 24px 16px;min-width:0;overflow-wrap:anywhere}
+.ph-timeline>li:last-child{padding-bottom:0}.ph-timeline time{font-weight:600;color:var(--primary,#1c6d9c)}
+.ph-timeline h4{margin-top:4px}.ph-timeline p{margin:4px 0}
+.info-patient-profile>.ph-chart{margin:24px 0}
+.modal .ph-panel{padding:16px}.modal .ph-grid{grid-template-columns:minmax(0,1fr)}
+.ph-modal-history{max-height:58vh;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:800px){.ph-grid{grid-template-columns:minmax(0,1fr)}.ph-panel{padding:16px}}
+@media(max-width:480px){.ph-kv>div{grid-template-columns:minmax(0,1fr);gap:4px}.ph-panel>h3{font-size:16px}.ph-source{font-size:13px}}

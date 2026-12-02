@@ -41,6 +41,7 @@
     P = Object.assign({}, P, { name: pat.name });
     const address = pat.address || {}, emergency = pat.emergency || {};
     P.contact = [['Phone', pat.mobile || D], ['Email', pat.email || D], ['Address', [address.street, address.barangay, address.city, address.province, address.zip].filter(Boolean).join(', ') || D]];
+    P.personal = [['Full Name', pat.name], ['Date of Birth', pat.dob || D], ['Sex', pat.sex || D], ['Civil Status', pat.civil || D], ['Blood Type', pat.bloodType || D]];
     P.emergency = [['Name', emergency.name || D], ['Relationship', emergency.relation || D], ['Contact Number', emergency.mobile || D]];
     const dateLabel = value => value && isFinite(Date.parse(value)) ? new Date(value).toLocaleString('en-PH', {timeZone:'Asia/Manila',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : value || D;
     P.meta = pat.id + ' \u00b7 ' + (pat.age == null ? 'Age not recorded' : pat.age + ' yrs') + ' \u00b7 ' + pat.type;
@@ -127,6 +128,8 @@
     h += card('pf-th', 118.345, 971.586, 1202.4, 300, '\u{1F4CB}', 'Treatment History', rows(P.treatment) + btns);
   }
   stage.innerHTML = HIS.info.patientProfile(h);
+  const historyHtml = HIS.patientHistory.render(id);
+  if (historyHtml) stage.querySelector('.info-profile-group').insertAdjacentHTML('afterend', historyHtml);
 
   // ---- correction requests from the patient portal --------------------------------------------
   // A card at the top of the page, and the page moves down to make room. The first version was a

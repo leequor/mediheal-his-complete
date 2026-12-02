@@ -34,7 +34,14 @@
       });
       rows.push(['', 10, 10]);
     });
-    rows.push(['Printed Aug 31, 2026 by the front desk.', 9, 13]);
+    var history = stage.querySelector('[data-patient-history]');
+    if (history) {
+      rows.push(['PATIENT HISTORY AND CURRENT CARE', 11, 16]);
+      Array.prototype.forEach.call(history.querySelectorAll('.ph-source,.ph-panel>h3,.ph-kv>div,.ph-list>li,.ph-timeline>li'), function (item) {
+        rows.push([item.textContent.replace(/\s+/g, ' ').trim(), 10, 14]);
+      });
+    }
+    rows.push(['Printed ' + HIS.format.dateTime(new Date().toISOString()) + '.', 9, 13]);
     return rows;
   }
 

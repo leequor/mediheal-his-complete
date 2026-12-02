@@ -294,6 +294,7 @@
         }).join('') + '</tbody></table>';
     }
     h += block('Laboratory results', labBody);
+    h += HIS.patientHistory.renderBackground(p.id);
     return h;
   };
 

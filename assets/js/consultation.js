@@ -377,8 +377,7 @@
     var r = X.closest('[data-pt]');
     if (r) { st.sel = r.dataset.pt; render(); return; }
     if (X.closest('[data-hist]')) {
-      var notes = HIS.nursingRecords.notes(st.sel);
-      HIS.kit.modal({ title: 'Clinical history', sub: byId(st.sel).name, body: notes.length ? notes.map(function (n) { return '<p><b>' + esc(n.by + ' · ' + n.at) + '</b><br>' + esc(n.body) + '<br>' + esc(n.plan || '') + '</p>'; }).join('') : '<p>No nursing progress notes recorded.</p>', saveLabel: 'Close', onSave: function () { return true; } });
+      HIS.kit.modal({ title: 'Clinical history', sub: byId(st.sel).name, body: HIS.patientHistory.renderHistory(st.sel), saveLabel: 'Close', onSave: function () { return true; } });
       return;
     }
     var m = X.closest('[data-modal]');
