@@ -20,3 +20,9 @@
 - Asked the owner to select the page-structure approach. No product code has been changed; implementation waits for the design approval gate.
 
 2026-12-02 Asia/Manila — Turn 2 start: continue the pending page-structure decision. Preserve the existing portal navigation and design tokens; no product code or layout changes before owner selection and design approval.
+
+## Turn 2 outcome — 2026-12-02
+
+- Rechecked the current Medical Record, My Profile and common section-index implementation against the discovery notes. The two options remain grouped sections with selective disclosure (recommended) or nested tabs with shorter individual views.
+- Presenting the two approaches for selection; no application files, patient records or shared totals changed. No runtime tests required for this documentation-only turn. No push or deployment performed.
+- Next: owner selects a layout, then prepare the concrete design proposal covering the page organization and additive shared-history migration.
