@@ -155,14 +155,15 @@
     var sel = function (list, cur, f, l, t) { return "<select class='pe-m-i' data-f='" + f + "' style='left:" + l + 'px;top:' + t + "px;width:300px'>" + list.map(function (o) { return '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; };
     var h = "<div class='pe-scrim' data-close='1'></div><div class='pe-modal' role='dialog' aria-modal='true'>";
     h += "<button class='pe-m-x' data-close='1' aria-label='Close'>\u00d7</button><div class='pe-m-t'>" + (add ? 'Add personnel' : 'Edit personnel') + "</div><div class='pe-m-s'>" + esc(sub) + "</div><div class='pe-m-d'></div>";
-    [['Full name', 32, 120], ['Role / position', 348, 120], ['Department', 32, 202], ['Employment type', 348, 202], ['Home address', 32, 284], ['Emergency contact (name \u00b7 relationship \u00b7 phone)', 32, 366]].forEach(function (l) {
-      h += "<div class='pe-m-l' style='left:" + l[1] + 'px;top:' + l[2] + "px'>" + esc(l[0]) + '</div>';
-    });
-    h += "<input class='pe-m-i' data-f='full' style='left:32px;top:142px;width:300px' value='" + esc(d.full) + "'>";
-    h += "<input class='pe-m-i' data-f='role' style='left:348px;top:142px;width:300px' value='" + esc(d.role) + "'>";
-    h += sel(P.depts, d.dept, 'dept', 32, 224) + sel(P.types, d.type, 'type', 348, 224);
-    h += "<input class='pe-m-i' data-f='addr' style='left:32px;top:306px;width:616px' value='" + esc(d.addr) + "'>";
-    h += "<textarea class='pe-m-i' data-f='ec' style='left:32px;top:388px;width:616px'>" + esc(d.ec) + '</textarea>';
+    // Keep each label next to its field in DOM order for the responsive stacked dialog.
+    [
+      ['Full name', 32, 120, "<input class='pe-m-i' data-f='full' style='left:32px;top:142px;width:300px' value='" + esc(d.full) + "'>"],
+      ['Role / position', 348, 120, "<input class='pe-m-i' data-f='role' style='left:348px;top:142px;width:300px' value='" + esc(d.role) + "'>"],
+      ['Department', 32, 202, sel(P.depts, d.dept, 'dept', 32, 224)],
+      ['Employment type', 348, 202, sel(P.types, d.type, 'type', 348, 224)],
+      ['Home address', 32, 284, "<input class='pe-m-i' data-f='addr' style='left:32px;top:306px;width:616px' value='" + esc(d.addr) + "'>"],
+      ['Emergency contact (name \u00b7 relationship \u00b7 phone)', 32, 366, "<textarea class='pe-m-i' data-f='ec' style='left:32px;top:388px;width:616px'>" + esc(d.ec) + '</textarea>']
+    ].forEach(function (f) { h += "<div class='pe-m-l' style='left:" + f[1] + 'px;top:' + f[2] + "px'>" + esc(f[0]) + '</div>' + f[3]; });
     var canPay = HIS.rbac.can('payroll');
     var pay = add ? {} : ((HIS.employees && HIS.employees.byId(e.id)) || {});
     if (canPay) h = h.replace("class='pe-modal'", "class='pe-modal' style='height:664px'");

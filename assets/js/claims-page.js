@@ -73,7 +73,7 @@
         ? "<div class='ad-alert'><b>" + S.followUps.length + ' claim' + (S.followUps.length === 1 ? '' : 's') + ' past the follow-up date</b>' +
         S.followUps.map(function (c) {
           return "<div class='ad-alert-row'><span>" + esc(c.id + ' \u00b7 ' + c.patientName + ' \u00b7 ' + c.payer) + '</span>' +
-            '<span>' + esc(c.followUpAt) + '</span>' +
+            '<span>' + esc(shortDate(c.followUpAt)) + '</span>' +
             "<button class='ad-btn' data-open='" + c.id + "'>Open</button></div>";
         }).join('') + '</div>'
         : '') +

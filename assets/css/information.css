@@ -30,7 +30,7 @@
 .info-directory-content :is(.tp-rows,.pe-rows){position:static!important;width:100%!important;height:auto!important;max-height:560px!important;overflow-y:auto!important;overflow-x:hidden!important}
 .info-directory-content :is(.tp-r,.pe-r){position:relative!important;left:auto!important;top:auto!important;width:100%!important;height:auto!important;min-height:88px!important;display:grid!important;grid-template-columns:36px minmax(0,1fr) auto!important;gap:3px 8px!important;padding:14px 8px!important;border:0!important;border-bottom:1px solid var(--row-line)!important;text-align:left}
 .info-directory-content :is(.tp-r,.pe-r)>*{position:static!important;min-width:0;white-space:normal!important;max-width:100%!important;width:auto!important;overflow-wrap:anywhere}
-.info-directory-content :is(.tp-r,.pe-r) .av{grid-column:1;grid-row:1/4;width:32px!important;height:32px!important;align-self:center;font-size:12px!important}
+.info-directory-content :is(.tp-r,.pe-r) .av{grid-column:1;grid-row:1/4;width:32px!important;height:32px!important;align-self:center;display:grid;place-items:center;font-size:12px!important;line-height:1}
 .info-directory-content :is(.tp-r,.pe-r) .nm{grid-column:2;grid-row:1;font-size:13px!important;line-height:1.5!important}
 .info-directory-content :is(.tp-r,.pe-r) .rl{grid-column:2;grid-row:2;font-size:12px!important;line-height:1.5!important}
 .info-directory-content :is(.tp-r,.pe-r) .id{grid-column:2;grid-row:3;font-size:11px!important;line-height:1.5!important}
@@ -138,6 +138,10 @@
  .info-responsive-table td:first-child{grid-column:1/-1;font-weight:600}
  .info-responsive-table td[data-label]::before{content:attr(data-label);display:block;font:500 12px/1.5 var(--font-inter);color:var(--muted);margin-bottom:4px}
 }
+
+/* Final design scan, 2 Dec: complete service/patient labels must remain readable.
+   Rows already size to their contents; wrapping avoids clipping into ellipses. */
+.ad-body :is(.ad-g-chg,.ad-g-enc,.ad-g-cfg) .ad-who :is(b,small){white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
 
 /* 30 Nov: role dashboards use the same readable flow at every desktop width. */
 body[data-page=dashboard],body[data-page=registration]{min-width:0}

@@ -107,7 +107,7 @@
       ic('chevron', 16, 2).replace('<svg', "<svg style='position:absolute;right:12px;top:12px;color:#1b4e6b'") + '</button>' +
       periodMenu();
     h += at('pr-div', 293, 233, '');
-    h += at('pr-lbl', 314, 228.5, 'PAYMENT DATE') + at('pr-date', 314, 248.5, run.payDate) + at('pr-meth', 314, 272.5, 'Semi-monthly \u00b7 ' + P.method + ' \u00b7 ' + statusLabel + ' v' + run.version);
+    h += at('pr-lbl', 314, 228.5, 'PAYMENT DATE') + at('pr-date', 314, 248.5, HIS.format.date(run.payDate)) + at('pr-meth', 314, 272.5, 'Semi-monthly \u00b7 ' + P.method + ' \u00b7 ' + statusLabel + ' v' + run.version);
     // pointer-events:none — this wrapper spans the whole pay-period card and was sitting on top of
     // the period control, so the control could not be clicked. Only its buttons take the pointer.
     h += "<div class='pr-a' style='left:68px;top:207px;width:1304px;height:100px;pointer-events:none'>";

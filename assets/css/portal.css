@@ -69,6 +69,16 @@
   .pt-record-group:has(> #pt-personal) .pt-kv dt,.pt-record-group:has(> #pt-coverage) .pt-kv dt{margin:0}
 }
 @media(max-width:900px){.pt-record-group{margin:24px 0;padding:18px}.pt-group-grid>.pt-block{grid-template-columns:minmax(0,1fr);padding:16px 0}.pt-group-grid .pt-block-h{padding:0 0 12px}.pt-visit-list>li{padding:18px 0}.pt-visit-list time{position:static;display:block;margin-bottom:6px}.pt-current-summary{padding:16px}.pt-group-grid .pt-kv{grid-template-columns:minmax(0,1fr)}.pt-current-summary .pt-kv{grid-template-columns:minmax(0,1fr)}.pt-record-group>h2{font-size:20px}}
+/* At tablet widths the sidebar and section label leave less space than the
+   laboratory headers need. Reuse the existing labeled phone table composition. */
+@media(max-width:1100px){
+  .pt-record-group .info-responsive-table,.pt-record-group .info-responsive-table tbody{display:block!important;width:100%!important;overflow:visible!important}
+  .pt-record-group .info-responsive-table thead{position:absolute!important;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .pt-record-group .info-responsive-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:16px;border-bottom:1px solid var(--line-pt)}
+  .pt-record-group .info-responsive-table td{display:block!important;padding:0!important;border:0!important;min-width:0;text-align:left!important;overflow-wrap:anywhere;white-space:normal!important}
+  .pt-record-group .info-responsive-table td:first-child{grid-column:1/-1;font-weight:600}
+  .pt-record-group .info-responsive-table td[data-label]::before{content:attr(data-label);display:block;font:500 12px/1.5 var(--font-inter);color:var(--muted-pt);margin-bottom:4px}
+}
 
 /* views */
 .pt-view{display:none;min-height:100vh}
