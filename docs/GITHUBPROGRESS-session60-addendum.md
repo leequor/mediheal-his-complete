@@ -55,3 +55,9 @@
 - Preview `http://127.0.0.1:8770/` serves portal.js bytes matching this worktree; port 8765 serves different bytes. This delivery is local, with no push or deployment. Existing unrelated report, renovation and older documentation changes are preserved outside this feature commit.
 
 2026-12-02 Asia/Manila — Turn 5 start: owner says the grouped portal design still looks messy and unsorted and is not ready to push; requests cleaner information organization. Reinspect the patient Medical Record/My Profile hierarchy, preserve existing clinical/billing data, brand and behavior, and keep this local-only. No product code changes before revised design approval.
+
+## Turn 5 outcome — 2026-12-02
+
+- Re-inspected the saved 1440px/390px portal captures and the Medical Record/My Profile renderers. The current screen gives many care cards equal prominence, repeats a correction shortcut in two profile sections, and leaves short coverage content isolated on desktop.
+- Owner selected a current-care-first hierarchy. Wrote the revised proposal at `docs/superpowers/specs/2026-12-02-patient-portal-information-hierarchy-redesign.md`: prioritize a concise current encounter and safety facts, separate active care from stable background and the dated visit list, consolidate profile contacts, make coverage categories coherent, and keep one correction-request path.
+- No application code or patient data changed. No push or deployment. Awaiting approval of the revised design before writing an implementation plan or changing UI code.
