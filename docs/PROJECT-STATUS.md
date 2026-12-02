@@ -1,5 +1,7 @@
 # Project status - MediHeal HIS
 
+> **2026-12-02 published demo update:** The approved Philippine interface and workflow refinements are deployed from runtime commit `78b3902` to https://leequor.github.io/mediheal-his-complete/. The Pages workflow succeeded, all 95 changed runtime files match the committed bytes on the live site, and 29 deployed-browser checks passed. Registration, appointment entry, Laboratory, Billing and Reports were captured at 1440px and 390px with no document overflow, script errors or failed responses; selected screenshots were visually inspected. Current domain checks passed. Historical pixel baselines remain absent, and this remains a synthetic-data, browser-local demonstration. See `GITHUBPROGRESS-session58-addendum.md`; earlier local-only entries below are historical.
+
 **As of:** 2026-11-25, independent audit fixes (session 46).
 **Branch:** `main`; audited fixes `54d4f21` and responsive follow-up `927acc9` are published and verified on GitHub Pages. See [AUDIT-RELEASE.md](AUDIT-RELEASE.md).
 **Surface:** 28 static pages, 68 JavaScript modules.

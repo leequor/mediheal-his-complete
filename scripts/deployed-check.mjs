@@ -67,11 +67,12 @@ console.log('\n--- 2. staff sign-in ---');
   const who = await page.evaluate(() => ({
     name: document.querySelector('#profile .nm').textContent.trim(),
     ini: document.querySelector('#profile .av-d').textContent.trim(),
-    nav: document.querySelectorAll('nav a').length
+    nav: document.querySelectorAll('nav a').length,
+    expectedNav: HIS.rbac.nav().length
   }));
   ok('the header names the account', who.name === 'Carmela Dizon', who.name);
   ok('the avatar shows that account\'s initials', who.ini === 'CD', who.ini);
-  ok('the shell renders its navigation', who.nav >= 4, who.nav);
+  ok('the shell renders the role\'s complete navigation', who.nav === who.expectedNav && who.nav > 0, who.nav + ' expected ' + who.expectedNav);
   await page.goto(BASE + 'dashboard.html', { waitUntil: 'networkidle' });
   const cards = await page.evaluate(() => document.querySelectorAll('.kpi').length);
   ok('the dashboard renders its four cards', cards === 4, cards);
@@ -128,7 +129,7 @@ console.log('\n--- 4. patient portal ---');
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 768 } });
   const page = await ctx.newPage();
-  await page.goto(BASE + 'portal.html#signin', { waitUntil: 'networkidle' });
+  await page.goto(BASE + 'portal.html#signin', { waitUntil: 'load' });
   const staffLink = await page.evaluate(() => {
     const a = document.querySelector('#signin a[href="index.html"]');
     return a ? a.getAttribute('href') : null;
