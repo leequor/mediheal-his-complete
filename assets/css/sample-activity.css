@@ -1,0 +1,8 @@
+/* Addition (not in Figma): persistent, recoverable notice for a failed sample import. */
+.his-sample-error{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px;padding:14px 18px;border:1px solid #f0c2bd;border-radius:12px;background:#fdf1f0;color:#1c2b30;font:400 13px/1.5 Inter,sans-serif}
+.his-sample-error b{display:block;color:#9b1c14;font-weight:600}
+.his-sample-error p{margin:4px 0 0}
+.his-sample-error button{flex:none;min-height:40px;padding:0 14px;border:1px solid #c8dcea;border-radius:8px;background:#fff;color:#15405a;font:600 13px Inter,sans-serif;cursor:pointer}
+.his-sample-error button:disabled{opacity:.6;cursor:wait}
+.his-sample-error button:focus-visible{outline:3px solid #1c6d9c;outline-offset:2px}
+@media(max-width:600px){.his-sample-error{align-items:flex-start;flex-direction:column}.his-sample-error button{width:100%}}

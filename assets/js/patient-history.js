@@ -271,6 +271,36 @@
   function pairs(rows) {
     return "<dl class='ph-kv'>" + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1] || 'Not recorded') + '</dd></div>'; }).join('') + '</dl>';
   }
+
+  // Join explicit episode references, never guess a clinical/financial link from a date.
+  function visitDay(value) {
+    var text = String(value || '');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    var instant = new Date(text);
+    if (!isFinite(instant.getTime())) return '';
+    var parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(instant);
+    function part(type) { return parts.find(function (p) { return p.type === type; }).value; }
+    return part('year') + '-' + part('month') + '-' + part('day');
+  }
+  function visits(patientId) {
+    var chart = get(patientId);
+    if (!chart) return [];
+    var summaries = chart.background ? chart.background.visits : [], used = {};
+    var appointments = HIS.registry.appointmentsFor(patientId);
+    var rows = chart.encounters.map(function (e) {
+      var summary = summaries.filter(function (s) { return e.sampleKey === 'isabel-history-v1:'+s.date; })[0];
+      if (summary) used[summary.date] = true;
+      var appt = appointments.filter(function (a) { return a.id === e.appointmentId; })[0];
+      var billing = HIS.registry.portalAllows(patientId,'billing');
+      var bill = billing && e.invoiceId ? HIS.registry.invoicesFor(patientId).filter(function (b) { return b.id === e.invoiceId; })[0] : null;
+      return {date:e.openedAt,title:summary ? summary.title : (e.kind === 'inpatient' ? 'Hospital admission' : 'Hospital visit'),
+        provider:e.provider,summary:summary ? summary.summary : '',status:appt ? appt.status : e.status,
+        encounterId:e.id,appointmentId:appt ? appt.id : null,sampleKey:summary ? e.sampleKey : null,
+        invoiceId:bill ? bill.id : null};
+    });
+    summaries.forEach(function (s) { if (!used[s.date]) rows.push(Object.assign({},s,{status:'Past-visit summary'})); });
+    return rows.sort(function (a,b) { return visitDay(b.date).localeCompare(visitDay(a.date)) || String(a.encounterId || '').localeCompare(String(b.encounterId || '')); });
+  }
   function panel(title, content, wide) {
     return "<section class='ph-panel" + (wide ? ' ph-wide' : '') + "'><h3>" + esc(title) + '</h3>' + content + '</section>';
   }
@@ -291,11 +321,17 @@
       var result = r.result || {};
       return '<li><b>' + esc(r.test) + '</b><span>' + esc(r.status) + (r.status === 'Validated' && result.value != null ? ' · ' + esc([result.value,result.unit,result.flag].filter(Boolean).join(' ')) : '') + '</span></li>';
     }).join('') + '</ul>' : '<p>' + (chart.patientView ? 'No released laboratory result recorded.' : 'No laboratory order recorded.') + '</p>');
-    html += panel('Previous visits', b ? "<ol class='ph-timeline'>" + b.visits.slice().sort(function (a,c) { return c.date.localeCompare(a.date); }).map(function (visit) {
+    var unmatchedVisits = b ? b.visits.filter(function (visit) {
+      return !chart.encounters.some(function (e) { return e.sampleKey === 'isabel-history-v1:' + visit.date; });
+    }) : [];
+    html += panel('Previous visits', b ? (unmatchedVisits.length ? "<ol class='ph-timeline'>" + unmatchedVisits.slice().sort(function (a,c) { return c.date.localeCompare(a.date); }).map(function (visit) {
       return '<li><time datetime=\'' + esc(visit.date) + "'>" + esc(date(visit.date)) + '</time><h4>' + esc(visit.title) + '</h4><p>' + esc(visit.summary) + "</p><span class='ph-provider'>" + esc(visit.provider) + ' · Synthetic past-visit summary</span></li>';
-    }).join('') + '</ol>' : '<p>No previous visit summary recorded.</p>', true);
+    }).join('') + '</ol>' : '<p>All dated summaries are linked to their hospital encounter below.</p>') : '<p>No previous visit summary recorded.</p>', true);
     html += panel('Hospital encounter record', chart.encounters.length ? '<ul class=\'ph-list\'>' + chart.encounters.map(function (e) {
-      return '<li><b>' + esc(e.id + ' · ' + e.status) + '</b><span>' + esc([date(e.openedAt),e.dept,e.provider].filter(Boolean).join(' · ')) + '</span>' + (e.closedAt ? '<span>Closed ' + esc(date(e.closedAt)) + (e.disposition ? ' · ' + esc(e.disposition) : '') + '</span>' : '') + '</li>';
+      var summary = b && b.visits.filter(function (visit) { return e.sampleKey === 'isabel-history-v1:' + visit.date; })[0];
+      return '<li><b>' + esc(e.id + ' · ' + e.status) + '</b><span>' + esc([date(e.openedAt),e.dept,e.provider].filter(Boolean).join(' · ')) + '</span>' +
+        (summary ? '<span>' + esc(summary.title) + ' · ' + esc(summary.summary) + '</span>' : '') +
+        (e.closedAt ? '<span>Closed ' + esc(date(e.closedAt)) + (e.disposition ? ' · ' + esc(e.disposition) : '') + '</span>' : '') + '</li>';
     }).join('') + '</ul>' : '<p>No encounter opened in the hospital workflow.</p>', true);
     if (!chart.patientView) html += panel('Nursing progress notes', chart.notes.length ? '<ul class=\'ph-list\'>' + chart.notes.slice().reverse().map(function (n) {
       return '<li><b>' + esc(HIS.format.dateTime(n.at) + ' · ' + n.by) + '</b><p>' + esc(n.body) + '</p>' + (n.plan ? '<p>' + esc(n.plan) + '</p>' : '') + '</li>';
@@ -333,5 +369,5 @@
     }).join('') + '</ol>' : '<p>No previous visit summary recorded.</p>', true);
     return html + '</div></section>';
   }
-  HIS.patientHistory = {get:get,render:render,renderHistory:renderHistory,renderBackground:renderBackground};
+  HIS.patientHistory = {get:get,visits:visits,render:render,renderHistory:renderHistory,renderBackground:renderBackground};
 })();

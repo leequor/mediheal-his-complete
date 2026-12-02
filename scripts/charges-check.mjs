@@ -54,6 +54,8 @@ await page.evaluate(() => HIS.auth.attempt('superadmin@mediheal.test', 'MediHeal
 // starts empty has to clear it first. This harness tests the workflow, not the seed.
 await page.goto(BASE + '/charges.html', { waitUntil: 'load' });
 await page.evaluate(() => HIS.store.set('mh_charges', { charges: [], version: 2 }));
+await page.evaluate(()=>HIS.sampleActivity.ready);
+const openingCollected=await page.evaluate(()=>HIS.ledger.totals().collected);
 
 // =================================================================================================
 // 1. A LABORATORY ORDER BECOMES A CHARGE
@@ -248,7 +250,7 @@ console.log('\n--- 6. ledger integrity ---');
     r.rows.every(x => x.identity === 0), JSON.stringify(r.rows.filter(x => x.identity !== 0)));
   ok('the ledger totals include the charges in billed', near(r.rec.billed, r.rows.reduce((t, x) => t + x.total, 0)),
     r.rec.billed);
-  ok('collections are unaffected by charges', r.rec.collected === 100700, r.rec.collected);
+  ok('collections are unaffected by charges', r.rec.collected === openingCollected, r.rec.collected);
   ok('no invariant is broken', r.inv.length === 0, JSON.stringify(r.inv));
   // Two pharmacy dispenses plus one laboratory order are assigned; the third laboratory order has no
   // invoice on its episode, so it is in the queue and not on any bill.

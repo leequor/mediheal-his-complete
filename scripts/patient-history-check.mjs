@@ -27,10 +27,13 @@ try {
   await go(page, 'index.html');
   await signIn(page);
   await go(page, 'profile.html?id=PT-99213');
+  await page.locator('[data-patient-history="PT-99213"]').waitFor();
   const available = await page.locator('[data-patient-history="PT-99213"]').count();
   check('patient profile exposes a longitudinal chart', available === 1, {url:page.url(),body:(await page.locator('body').innerText()).slice(0,240)});
   if (available) await page.screenshot({path:path.join(OUT,'profile-seed-1440.png'),fullPage:true});
   if (available) {
+    const joined=await page.evaluate(()=>{const panel=[...document.querySelectorAll('[data-patient-history] .ph-panel')].find(n=>n.querySelector(':scope > h3')?.textContent==='Hospital encounter record');return {count:panel?[...panel.querySelectorAll('li')].filter(n=>n.textContent.includes('Cardiology follow-up')).length:0};});
+    check('shared prior visit appears once in staff history',joined.count===1,joined);
     const charts = await page.evaluate(()=>HIS.registry.all().map(p=>({id:p.id,chart:HIS.patientHistory.get(p.id)})));
     check('all thirteen established demo patients have distinct background histories', charts.length === 13 && charts.every(p=>p.chart?.background?.medical && p.chart.background.visits.length >= 3));
     check('histories describe different patients instead of repeating filler', new Set(charts.map(p=>p.chart.background.medical)).size === 13);
@@ -93,17 +96,21 @@ try {
     check('profile reads the diagnosis actually saved in Consultation', (await page.locator('[data-patient-history]').innerText()).includes('History integration diagnosis'));
     await page.evaluate(()=>HIS.registry.update('PT-99213',{conditions:'<img src=x onerror="window.chartInjection=true">'}));
     await page.reload({waitUntil:'load'});
+    await page.locator('[data-patient-history]').waitFor();
     check('history values are rendered as text instead of executable markup', await page.evaluate(()=>!window.chartInjection&&!document.querySelector('[data-patient-history] img')&&document.querySelector('[data-patient-history]').textContent.includes('<img')));
 
     // Restore only this disposable fixture's text before the screenshots.
     await page.evaluate(()=>HIS.registry.update('PT-99213',{conditions:'Type 2 diabetes, hypertension',allergies:'Penicillin'}));
     await page.reload({waitUntil:'load'});
     await page.locator('.pf-head [data-act=print]').click();
-    await page.locator('#pmodal').waitFor({state:'visible'});
+    await page.locator('#pmodal [role="dialog"]').waitFor({state:'visible'});
     const [profilePdf]=await Promise.all([page.waitForEvent('download'),page.locator('#pmok').click()]);
     const pdfPath=await profilePdf.path();
     const pdf=fs.readFileSync(pdfPath,'latin1');
-    check('patient profile PDF export contains the added longitudinal chart',profilePdf.suggestedFilename()==='PT-99213_profile.pdf'&&pdf.startsWith('%PDF-1.4')&&pdf.includes('PATIENT HISTORY AND CURRENT CARE')&&pdf.includes('Previous visits')&&pdf.includes('Cardiology follow-up'),{name:profilePdf.suggestedFilename(),bytes:pdf.length});
+    // The shared PDF writer wraps text into separate Tj instructions; read the text
+    // operands so a line break inside a visit title does not hide its actual content.
+    const pdfText=[...pdf.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map(m=>m[1]).join(' ');
+    check('patient profile PDF export contains the added longitudinal chart',profilePdf.suggestedFilename()==='PT-99213_profile.pdf'&&pdf.startsWith('%PDF-1.4')&&pdfText.includes('PATIENT HISTORY AND CURRENT CARE')&&pdfText.includes('Previous visits')&&pdfText.includes('Cardiology follow-up'),{name:profilePdf.suggestedFilename(),bytes:pdf.length});
     for(const width of [1440,1024,768,390,320]){
       await page.setViewportSize({width,height:1000});
       await page.reload({waitUntil:'load'});

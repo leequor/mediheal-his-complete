@@ -110,9 +110,9 @@ async function open(ctx) {
       appts: HIS.registry.appointmentsFor('PT-99213').length
     };
   });
-  ok('billing summary counts only this patient\'s invoices', r.billCount === 1, 'invoices=' + r.billCount);
+  ok('billing summary counts only this patient\'s current and historical invoices', r.billCount === 4, 'invoices=' + r.billCount);
   ok('outstanding balance equals the ledger balance', r.cards.some(c => c.startsWith('\u20b1') && Number(c.replace(/[^\d.-]/g, '')) === r.bal), r.cards.join(' | '));
-  ok('appointment count is scoped to the patient', r.appts === 1, 'appts=' + r.appts);
+  ok('appointment count is scoped to the patient', r.appts === 4, 'appts=' + r.appts);
   await ctx.close();
 }
 
@@ -129,17 +129,19 @@ async function open(ctx) {
     rows: document.querySelectorAll('.pt-tbl tbody tr').length,
     text: document.querySelector('#pt-stage').innerText
   }));
-  ok('appointments table renders exactly this patient\'s rows', r.rows === 1, 'rows=' + r.rows);
+  ok('appointments table renders exactly this patient\'s rows', r.rows === 4, 'rows=' + r.rows);
   ok('appointments view names the patient', r.text.includes('Isabel Geliz V. Ramos'));
 
-  // Filter to Past: her only appointment is Confirmed, so the table must empty out.
+  // Past includes the three completed historical visits, excluding the Confirmed record.
   await page.click("[data-apptmode='past']");
   await page.waitForTimeout(300);
   r = await page.evaluate(() => ({
     empty: !!document.querySelector('.pt-empty'),
     rows: document.querySelectorAll('.pt-tbl tbody tr').length
   }));
-  ok('appointment filter is real (Past hides a Confirmed appointment)', r.empty === true && r.rows === 0, JSON.stringify(r));
+  ok('appointment filter is real (Past excludes the Confirmed appointment)', r.empty === false && r.rows === 3, JSON.stringify(r));
+  await page.click("[data-apptmode='up']");
+  ok('Upcoming retains only the current Confirmed appointment',await page.locator('.pt-tbl tbody tr').count()===1);
 
   await page.goto(BASE + '/portal.html#billing', { waitUntil: 'load' });
   await page.waitForTimeout(500);

@@ -3,7 +3,8 @@
 // Pharmacy dispense and Discharge summary moved to the Treatment Plan page (treatment.js, session 19); the old code here was deleted in session 20.
 // Texts are the Figma texts for Isabel Geliz V. Ramos (PT-99213). For other patients the fields are prefilled from the profile on screen (Edit) or left blank (Transfer/Discharge notes).
 // Session 20: saved changes persist in this browser under localStorage key `mh_profile_edits` ({ <patient id>: { v: [[card title, row, value], ...], dis: condition } }) and are re-applied on load.
-(function () {
+(async function () {
+  if (HIS.sampleActivity) await HIS.sampleActivity.ready;
   var stage = document.getElementById('stage');
   if (!stage || !stage.querySelector('.pf-name')) return;
   var D = '\u2014';

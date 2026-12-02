@@ -5,7 +5,8 @@
 // Known discrepancy this page makes visible: the Billing page's four KPI cards (Figma values,
 // ₱482K / ₱395K / ₱87K) describe the whole month, while its table lists four invoices. This report
 // states its own scope explicitly instead of mixing the two bases.
-(function () {
+(async function () {
+  var sampleResult = HIS.sampleActivity ? await HIS.sampleActivity.ready : {ok:true};
   var stage = document.getElementById('stage');
   var esc = HIS.kit.esc;
 
@@ -122,4 +123,5 @@
   }
 
   build();
+  HIS.sampleActivityUi.mount(stage,sampleResult);
 })();

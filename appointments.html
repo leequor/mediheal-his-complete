@@ -23,7 +23,7 @@ textarea.ap-i{height:88px;padding:12px 14px;line-height:20px;resize:none;font-fa
 .ap-ok{left:508px;width:140px;background:#1c6d9c;color:#fff}
 .ap-ok.red{background:#c0392b}
 </style>
-<link rel='stylesheet' href='assets/css/responsive.css'><link rel='stylesheet' href='assets/css/refinement.css'><link rel='stylesheet' href='assets/css/information.css'></head><body data-page='appointments'>
+<link rel='stylesheet' href='assets/css/responsive.css'><link rel='stylesheet' href='assets/css/refinement.css'><link rel='stylesheet' href='assets/css/information.css'><link rel='stylesheet' href='assets/css/sample-activity.css'></head><body data-page='appointments'>
 <!-- Figma: Appointments 23:2289 (frame origin 4800,34000). New Appointment / Walk-In opens appointment-form.html (Figma 248:821). The Edit modal below is still temporary: Figma has no edit screen. -->
 <div class='stage'>
   <div id='kpis'></div>
@@ -42,8 +42,10 @@ textarea.ap-i{height:88px;padding:12px 14px;line-height:20px;resize:none;font-fa
     </div>
   </section>
 </div>
-<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/information.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/ui.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
+<script src='assets/js/data.js'></script><script src='assets/js/store.js'></script><script src='assets/js/audit.js'></script><script src='assets/js/kit.js'></script><script src='assets/js/information.js'></script><script src='assets/js/data-records.js'></script><script src='assets/js/data-departments.js'></script><script src='assets/js/data-billing.js'></script><script src='assets/js/ledger.js'></script><script src='assets/js/tariffs.js'></script><script src='assets/js/encounters.js'></script><script src='assets/js/charges.js'></script><script src='assets/js/lab.js'></script><script src='assets/js/pharmacy.js'></script><script src='assets/js/claims.js'></script><script src='assets/js/admissions.js'></script><script src='assets/js/data-attendance.js'></script><script src='assets/js/registry.js'></script><script src='assets/js/sample-activity-ui.js'></script><script src='assets/js/icons.js'></script><script src='assets/js/ui.js'></script><script src='assets/js/accounts.js'></script><script src='assets/js/auth.js'></script><script src='assets/js/rbac.js'></script><script src='assets/js/deeplink.js'></script><script src='assets/js/shell.js'></script>
 <script>
+(async function () {
+const sampleResult = HIS.sampleActivity ? await HIS.sampleActivity.ready : {ok:true};
 const $ = id => document.getElementById(id);
 // Appointments saved by appointment-form.html (session key mh_appts_extra via HIS.store, same tab).
 HIS.appointments = HIS.appointmentStore.all();
@@ -55,6 +57,10 @@ HIS.appointments = HIS.appointments.map(a => Object.assign({}, a, (a.id && apptE
 function saveApptEdit(a, patch) {
   if (!a || !a.id) return { ok: false, error: 'Appointment not found.' };
   const current = HIS.appointmentStore.all().find(row => row.id === a.id) || a;
+  if (current.sampleKey && ((patch.patient != null && patch.patient !== current.patient) ||
+      (patch.pt != null && patch.pt !== current.pt))) {
+    return { ok: false, error: 'This imported historical visit must remain linked to its original patient.' };
+  }
   if (['Cancelled', 'Completed'].includes(current.status) && patch.status && patch.status !== current.status) {
     return { ok: false, error: 'A ' + current.status.toLowerCase() + ' appointment cannot change status. Create a new appointment instead.' };
   }
@@ -160,10 +166,13 @@ function patientOptions(current) {
 }
 function form(a) {
   a = a || {};
+  const patientField = a.sampleKey
+    ? "<label>Patient</label><select disabled>" + opts([a.patient],a.patient) + "</select><input type='hidden' name='patient' value='" + HIS.kit.esc(a.patient) + "'><small>This imported historical visit stays linked to its original patient.</small>"
+    : "<label>Patient</label><select name='patient' required>" + opts(patientOptions(a.patient), a.patient) + '</select>';
   openModal({
     title: a.patient ? 'Edit Appointment' : 'New Appointment / Walk-In', sub: 'Update the details below and save to keep the appointment.',
     saveLabel: a.patient ? 'Save changes' : 'Create',
-    body: "<label>Patient</label><select name='patient' required>" + opts(patientOptions(a.patient), a.patient) + '</select>' +
+    body: patientField +
       "<div class='row'><div><label>Date</label><input name='date' type='date' required value='" + (a.date || '2026-08-31') + "'></div><div><label>Time</label><input name='time' type='time' required value='" + (a.time || '09:00') + "'></div></div>" +
       "<label>Type</label><select name='kind'>" + opts(HIS.apptKinds, a.kind) + '</select>' +
       "<div class='row'><div><label>Doctor</label><select name='doctor'>" + opts(HIS.doctors, a.doctor) + "</select></div><div><label>Status</label><select name='status'>" + opts(['Cancelled', 'Completed'].includes(a.status) ? [a.status] : HIS.apptStatuses, a.status || 'Pending') + '</select></div></div>',
@@ -262,5 +271,7 @@ function actionModal(kind, i) {
   document.addEventListener('keydown', function esc(ev) { if (ev.key === 'Escape') { closeAp(); document.removeEventListener('keydown', esc); } });
 }
 render();
+HIS.sampleActivityUi.mount(document.querySelector('.stage'),sampleResult);
+})();
 </script>
 </body></html>

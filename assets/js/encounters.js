@@ -80,6 +80,25 @@
       .sort(function (a, b) { return new Date(b.openedAt) - new Date(a.openedAt); });
   }
 
+  function importSample(key, links) {
+    var v = HIS.sampleActivity.visit(key), rows = read();
+    if (!v) throw new Error('Sample patient identity could not be verified.');
+    var found = rows.filter(function (e) { return e.sampleKey === key; });
+    if (found.length > 1) throw new Error('Duplicate sample encounter references.');
+    if (found.length) {
+      var e = found[0];
+      if (e.patientId !== v.patientId || e.appointmentId !== links.appointmentId || e.invoiceId !== links.invoiceId) throw new Error('Sample encounter links conflict with the saved record.');
+      return e;
+    }
+    var id = links.id || nextId(rows);
+    if (byId(id)) throw new Error('Sample encounter ID belongs to another record.');
+    var row = {id:id, patientId:v.patientId, kind:'outpatient', status:'completed', dept:v.dept,
+      provider:v.provider, appointmentId:links.appointmentId, invoiceId:links.invoiceId,
+      admissionId:null, openedAt:v.at, closedAt:v.closedAt, disposition:'Completed clinic visit',
+      notes:'', sampleKey:key};
+    rows.push(row); save(rows); return row;
+  }
+
   // The encounter a new charge should name: the patient's most recent OPEN episode. Returns null
   // when the patient has none, and the charge then stays unbilled rather than borrowing an invoice
   // from an unrelated visit.
@@ -245,7 +264,7 @@
     all: all, byId: byId, forPatient: forPatient, openFor: openFor, invoiceOf: invoiceOf,
     open: open, ensure: ensure, attachInvoice: attachInvoice, attachAdmission: attachAdmission,
     complete: complete, cancel: cancel, reopenAdmission: reopenAdmission,
-    stats: stats
+    stats: stats, importSample: importSample, nextId: function () { return nextId(read()); }
   };
   ['open', 'ensure', 'attachInvoice', 'attachAdmission', 'complete', 'cancel', 'reopenAdmission'].forEach(function (name) { HIS.encounters[name] = HIS.store.atomic(HIS.encounters[name]); });
 })();

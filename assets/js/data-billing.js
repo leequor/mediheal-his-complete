@@ -45,6 +45,26 @@ window.HIS = window.HIS || {};
     return 'BL-' + (max + 1);
   }
 
+  // Bounded fictional-history import. The descriptor is owned by shared initialization;
+  // this module alone persists invoices. Opening lines are not extra charge-engine rows.
+  function importSample(key, encounterId, preferredId) {
+    var v = HIS.sampleActivity.visit(key), rows = all();
+    if (!v) throw new Error('Sample patient identity could not be verified.');
+    var found = rows.filter(function (b) { return b.sampleKey === key; });
+    if (found.length > 1) throw new Error('Duplicate sample invoice references.');
+    if (found.length) {
+      if (found[0].pt !== v.patientId || found[0].encounterId !== encounterId) throw new Error('Sample invoice links conflict with the saved record.');
+      return found[0];
+    }
+    var id = preferredId || nextId();
+    if (byId(id)) throw new Error('Sample invoice ID belongs to another record.');
+    var b = { id:id, pt:v.patientId, name:v.patientName, full:v.patientName, dept:v.dept,
+      date:v.displayDate, type:'Outpatient', amount:v.amount, subtotal:v.amount, vat:0,
+      items:[['Historical outpatient consultation',1,v.amount,v.amount]], encounterId:encounterId,
+      sampleKey:key, source:'sample-history-v1', createdAt:v.at, notes:'Fictional historical opening invoice.' };
+    rows.push(b); save(rows); return b;
+  }
+
   // Open a bill for a patient. The opening amount is zero by default: the value of the invoice comes
   // from the charges assigned to it, which is what keeps `invoiceAmount()` the single definition of
   // an invoice total. An opening amount is only used when migrating a balance that already exists.
@@ -99,7 +119,7 @@ window.HIS = window.HIS || {};
   var api = {
     KEY: KEY,
     stats: [['Total billed (Aug)', '\u20b1482K', ''], ['Collected', '\u20b1395K', 'g'], ['Outstanding', '\u20b187K', 'r'], ['Bills today', '12', '']],
-    all: all, byId: byId, forPatient: forPatient, create: create, nextId: nextId
+    all: all, byId: byId, forPatient: forPatient, create: create, nextId: nextId, importSample: importSample
   };
 
   // `bills` stays a property, not a function, so no reader has to change.

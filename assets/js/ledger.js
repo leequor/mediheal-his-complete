@@ -65,6 +65,30 @@
   }
   function save(rows) { HIS.store.set(KEY, rows); return rows; }
 
+  function importSample(key, invoiceId) {
+    var v = HIS.sampleActivity.visit(key), rows = all(), b = billById(invoiceId);
+    if (!v || !b || b.pt !== v.patientId || b.sampleKey !== key) throw new Error('Sample payment invoice could not be verified.');
+    var found = rows.filter(function (t) { return t.sampleKey === key; });
+    if (found.length > 1) throw new Error('Duplicate sample payment references.');
+    if (found.length) {
+      if (found[0].patientId !== v.patientId || found[0].invoiceId !== invoiceId) throw new Error('Sample payment links conflict with the saved record.');
+      // A void/refund is user work. Never turn it back into a posted payment.
+      return found[0];
+    }
+    var tx = {id:nextId(rows),kind:'payment',invoiceId:invoiceId,patientId:v.patientId,
+      method:'Cash',reference:'HIST-'+key,amount:toCentavos(v.amount),at:v.closedAt, encounterId:v.encounterId,
+      cashier:'Historical sample record',cashierId:null,status:'posted',seeded:true,sampleKey:key,
+      notes:'Fictional historical payment; not a current cashier collection.'};
+    if (toCentavos(balanceOf(b)) < tx.amount) throw new Error('Sample payment would exceed the saved invoice balance.');
+    rows.push(tx); save(rows); return tx;
+  }
+  function samplePayment(key) {
+    var rows = all().filter(function (t) { return t.sampleKey === key; });
+    if (rows.length > 1) throw new Error('Duplicate sample payment references.');
+    if (rows.length && (rows[0].kind !== 'payment' || rows[0].status !== 'posted')) return rows[0];
+    return rows[0] || null;
+  }
+
   function nextId(rows) {
     var max = rows.reduce(function (m, t) {
       var v = parseInt(String(t.id).replace(/\D/g, ''), 10);
@@ -573,7 +597,7 @@
   HIS.ledger = {
     KEY: KEY, METHODS: METHODS, ELECTRONIC: ELECTRONIC,
     toCentavos: toCentavos, toPesos: toPesos, peso: peso,
-    all: all, save: save, seed: seed,
+    all: all, save: save, seed: seed, importSample: importSample, samplePayment: samplePayment,
     forInvoice: forInvoice, forPatient: forPatient, settled: settled,
     paidOf: paidOf, balanceOf: balanceOf, statusOf: statusOf, pendingOf: pendingOf,
     invoiceAmount: invoiceAmount, invoiceCentavos: invoiceCentavos,

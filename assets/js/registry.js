@@ -409,6 +409,15 @@
   }
 
   // ---- guardians -----------------------------------------------------------------------------
+  function portalAllows(patientId, scope) {
+    var a = HIS.auth && HIS.auth.account();
+    if (!a || a.role !== 'patient' || !byId(patientId)) return false;
+    if (a.patientId === patientId) return true;
+    return guardianRowsFor(patientId).some(function (g) {
+      var scopes = Array.isArray(g.scope) ? g.scope : String(g.scope || '').split(/[,\s]+/);
+      return g.accountId === a.id && g.status === 'active' && scopes.indexOf(scope) >= 0;
+    });
+  }
   function guardians() {
     var rows = read(GKEY, null);
     if (!Array.isArray(rows)) { rows = []; write(GKEY, rows); }
@@ -515,7 +524,7 @@
     all: all, save: save, byId: byId, search: search, create: create, update: update, register: register,
     nextMrn: nextMrn, duplicates: duplicates, duplicatesAcross: duplicatesAcross, isoDay: isoDay, ageFrom: ageFrom,
     accountFor: accountFor, linkAccount: linkAccount,
-    guardians: guardians, dependentsOf: dependentsOf, guardianRowsFor: guardianRowsFor,
+    guardians: guardians, dependentsOf: dependentsOf, guardianRowsFor: guardianRowsFor, portalAllows: portalAllows,
     addGuardian: addGuardian, revokeGuardian: revokeGuardian,
     appointmentsFor: appointmentsFor, invoicesFor: invoicesFor, stats: stats
   };
@@ -544,6 +553,81 @@
   }
   HIS.appointmentStore = { all: allAppointments, create: bookAppointment };
 
+  // Only these three established fictional visits are imported. Each owning module persists
+  // its own part; the coordinator commits the complete graph together, even on returning browsers.
+  var SAMPLE_VISITS = [
+    {date:'2026-08-12',displayDate:'Aug 12, 2026',title:'Cardiology follow-up',provider:'Dr. Laurice Laureta',dept:'Cardiology',amount:1500},
+    {date:'2026-05-19',displayDate:'May 19, 2026',title:'Diabetes review',provider:'Dr. Elsie Chen',dept:'General Medicine',amount:1600},
+    {date:'2025-11-06',displayDate:'Nov 6, 2025',title:'Annual health review',provider:'Dr. Yumie Pasiol',dept:'General Medicine',amount:1200}
+  ];
+  function sampleVisit(key) {
+    var v = SAMPLE_VISITS.filter(function (r) { return key === 'isabel-history-v1:'+r.date; })[0];
+    var patients = all().filter(function (p) { return (p.legacyClinicalId || p.id) === 'PT-99213' && p.name === 'Isabel Geliz V. Ramos' && !p.ownerEntered; });
+    if (!v || patients.length !== 1) return null;
+    return Object.assign({},v,{key:key,patientId:patients[0].id,patientName:patients[0].name,
+      at:v.date+'T09:00:00+08:00',closedAt:v.date+'T10:00:00+08:00'});
+  }
+  function importAppointment(key, preferredId, links) {
+    var v = sampleVisit(key), rows = allAppointments();
+    var found = rows.filter(function (a) { return a.sampleKey === key; });
+    if (found.length > 1) throw new Error('Duplicate sample appointment references.');
+    if (found.length) {
+      if (found[0].pt !== v.patientId) throw new Error('Sample appointment belongs to another patient.');
+      if ((found[0].encounterId && found[0].encounterId !== links.encounterId) ||
+          (found[0].invoiceId && found[0].invoiceId !== links.invoiceId)) throw new Error('Sample appointment links conflict with the saved record.');
+      found[0].encounterId = found[0].encounterId || links.encounterId;
+      found[0].invoiceId = found[0].invoiceId || links.invoiceId;
+      var existingExtra = read('mh_appts_extra',[]);
+      var existingIndex = existingExtra.findIndex(function (a) { return a.id === found[0].id; });
+      if (existingIndex >= 0) existingExtra[existingIndex] = found[0];
+      if (!write('mh_appts_extra',existingExtra)) throw new Error('Sample appointment links could not be saved.');
+      return found[0];
+    }
+    var max = rows.reduce(function (n,a) { return Math.max(n,Number(String(a.id).replace(/\D/g,''))||0); },0);
+    var id = preferredId || 'APT-'+String(max+1).padStart(4,'0');
+    if (rows.some(function (a) { return a.id === id; })) throw new Error('Sample appointment ID belongs to another record.');
+    var a = {id:id,pt:v.patientId,patient:v.patientName,when:v.displayDate+' \u2022 09:00 AM',
+      date:v.date,time:'09:00',kind:'Follow-up',doctor:v.provider,status:'Completed',sampleKey:key,
+      encounterId:links.encounterId,invoiceId:links.invoiceId};
+    var extra = read('mh_appts_extra',[]); extra.push(a); write('mh_appts_extra',extra); return a;
+  }
+  function sampleImport() {
+    if (!HIS.billing || !HIS.ledger || !HIS.encounters) return {ok:true,changed:false};
+    if (!sampleVisit('isabel-history-v1:2026-08-12')) return {ok:true,changed:false};
+    return HIS.store.transaction(function () {
+      // Materialize legacy opening payments before adding new invoice opening amounts.
+      HIS.billing.all(); HIS.ledger.all(); HIS.encounters.all();
+      var changed = false;
+      SAMPLE_VISITS.forEach(function (visit) {
+        var key = 'isabel-history-v1:'+visit.date;
+        var encs = HIS.encounters.all().filter(function (e) { return e.sampleKey === key; });
+        var bills = HIS.billing.all().filter(function (b) { return b.sampleKey === key; });
+        if (encs.length > 1 || bills.length > 1) throw new Error('Duplicate sample history references.');
+        var enc = encs[0], bill = bills[0];
+        var payment = HIS.ledger.samplePayment(key);
+        var before = [allAppointments().filter(function (a) { return a.sampleKey === key; }).length,encs.length,bills.length,
+          HIS.ledger.all().filter(function (t) { return t.sampleKey === key; }).length].join(',');
+        var apptRow = allAppointments().filter(function (a) { return a.sampleKey === key; })[0];
+        var eid = enc ? enc.id : (bill && bill.encounterId) || (payment && payment.encounterId) || (apptRow && apptRow.encounterId) || HIS.encounters.nextId();
+        var invoiceId = enc && enc.invoiceId || bill && bill.id || payment && payment.invoiceId || (apptRow && apptRow.invoiceId) || HIS.billing.nextId();
+        var appt = importAppointment(key,enc && enc.appointmentId,{encounterId:eid,invoiceId:invoiceId});
+        bill = HIS.billing.importSample(key,eid,invoiceId);
+        HIS.encounters.importSample(key,{id:eid,appointmentId:appt.id,invoiceId:bill.id});
+        HIS.ledger.importSample(key,bill.id);
+        if (before !== '1,1,1,1') {
+          changed = true;
+          if (HIS.audit) HIS.audit.append({who:'Sample history initialization',role:'System',what:'Imported fictional visit '+visit.date,
+            entity:'sample-visit:'+key,before:before,after:appt.id+' / '+eid+' / '+bill.id});
+        }
+      });
+      return {ok:true,changed:changed};
+    });
+  }
+  function ensureSample() {
+    return HIS.store.exclusive(sampleImport).catch(function (e) { return {ok:false,error:e.message}; });
+  }
+  HIS.sampleActivity = {visit:sampleVisit,ensure:ensureSample};
+
   // Re-point the legacy array at the registry so no module can see a different patient list.
   // `HIS.patients` was a plain array; nothing in the codebase pushes to it, so a getter is safe.
   try {
@@ -570,5 +654,7 @@
   ["create","register","update","linkAccount"].forEach(function (name) {
     if (HIS.registry[name]) HIS.registry[name] = HIS.store.atomic(HIS.registry[name]);
   });
+
+  HIS.sampleActivity.ready = ensureSample();
 
 })();

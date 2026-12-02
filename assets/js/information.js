@@ -236,7 +236,10 @@
   document.addEventListener('toggle', function (e) { if (e.target.matches('details.info-directory')) directoryOpen = e.target.open; }, true);
   document.addEventListener('click', function (e) {
     var button = e.target.closest('[data-info-section]'); if (!button) return;
-    var target = document.getElementById(button.dataset.infoSection); if (target) { target.tabIndex = -1; target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true }); }
+    var target = document.getElementById(button.dataset.infoSection); if (target) {
+      var parent = target.parentElement; while (parent) { if (parent.tagName === 'DETAILS') parent.open = true; parent = parent.parentElement; }
+      target.tabIndex = -1; target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true });
+    }
   });
   small.addEventListener('change', function () { directoryOpen = !small.matches; document.querySelectorAll('.info-directory').forEach(function (n) { n.open = directoryOpen; }); });
   function start() {

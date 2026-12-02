@@ -1,6 +1,7 @@
 // Patient profile page builder. Layout = Figma 459:680 measurements (frame-local coordinates, see assets/css/profile.css).
 // URL: profile.html?id=PT-99213. Content: HIS.profiles (data-profiles.js). Patients without a Figma profile (saved from the registration forms) get a fallback built from their record (record.details written by the forms), with "\u2014" for unknown fields.
-(function () {
+(async function () {
+  var sampleResult = HIS.sampleActivity ? await HIS.sampleActivity.ready : {ok:true};
   const D = '\u2014';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const stage = document.getElementById('stage');
@@ -202,4 +203,5 @@
       location.href = 'treatment.html?id=' + encodeURIComponent(id) + (a === 'pharmacy-go' ? '&modal=pharmacy' : a === 'summary-go' ? '&modal=summary' : '');
     }
   });
+  HIS.sampleActivityUi.mount(stage,sampleResult);
 })();

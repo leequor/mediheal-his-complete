@@ -275,3 +275,11 @@ Historical harness totals above are not a current release result. Session 46 res
 ## Patient history enrichment — 2026-12-02
 
 Thirteen fictional patients now have explicit background history and dated prior visits; profiles, Consultation history, patient portal and profile PDF read an access-scoped projection of current owner-module records. New patients get no invented diagnoses or observations. Active guardian chart access requires the `medical` scope; revocation and billing-only scope are denied. Patient-history checks 39/0 (including PDF export), portal 40/0, clinical 53/0 and profile actions 41/0 pass; design lint 26 pages/zero findings, smoke 28 routes clean. See `PATIENT-HISTORY-2026-12-02.md` and `GITHUBPROGRESS-session59-addendum.md`. PDF handoff copy: `C:/Users/nekoc/OneDrive/Desktop/MediHeal_HIS_System_Design_Case_Study.pdf`. Feature code and local verification are ready; publication and live verification are pending.
+
+## 2026-12-02 session 60 implementation completion (local)
+
+This entry supersedes the earlier proposal-only statement at the top for this feature. The owner-approved grouped Medical Record/My Profile and three linked paid historical visits for Isabel are implemented in the philippines-preview worktree. Shared records add PHP 4,300 billed/collected and zero outstanding to an unmodified baseline. Guardian scopes, matching-invoice navigation, correction requests, empty histories and safe migration/retry behavior are verified.
+
+510 domain/interaction assertions passed across ten suites; smoke covered 28 clean routes and design lint reported 26 pages/0 findings. The independent review's stale retry display and Manila-date sort defects have failing-then-passing regression proof. Desktop/phone/expanded/empty/restricted screenshots were inspected; 320px reflow passes. Historical visual comparisons were skipped for absent baseline images. A transient five-second profile-actions readiness timeout remains an intermittent test-harness limitation; the complete private-server rerun passed 41/41.
+
+Preview: http://127.0.0.1:8770/ (portal.js verified against worktree bytes). No push or deployment; the published release entries above remain the live-release authority. This remains a fictional-data, browser-local demonstration. Details: GITHUBPROGRESS-session60-addendum.md.

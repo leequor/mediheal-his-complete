@@ -57,6 +57,8 @@ await page.evaluate(() => HIS.auth.attempt('superadmin@mediheal.test', 'MediHeal
 // visit. This harness counts what its own workflow raises, so it starts from an empty store.
 await page.goto(BASE + '/charges.html', { waitUntil: 'load' });
 await page.evaluate(() => HIS.store.set('mh_charges', { charges: [], version: 2 }));
+await page.evaluate(()=>HIS.sampleActivity.ready);
+const openingTotals=await page.evaluate(()=>HIS.ledger.totals());
 
 // =================================================================================================
 // 1. THE CHARGE MASTER — EFFECTIVE DATES AND PRICE SNAPSHOTS
@@ -389,9 +391,9 @@ console.log('\n--- 7. reconciliation ---');
   ok('no ledger invariant is broken', r.inv.length === 0, JSON.stringify(r.inv));
   ok('no charge integrity problem remains', r.crec.problems.length === 0, JSON.stringify(r.crec.problems));
   ok('the ledger total equals the sum of its invoices', near(r.lrec.billed, r.sum), r.lrec.billed + ' vs ' + r.sum);
-  ok('charges never enter the collected figure', r.lrec.collected === 100700, r.lrec.collected);
+  ok('charges never enter the collected figure', r.lrec.collected === openingTotals.collected, r.lrec.collected);
   ok('billed plus unbilled equals every active charge',
-    near(r.lrec.billed - 160860, r.chg.assignedCount ? r.chg.total - r.chg.unbilledTotal : 0, 0.02),
+    near(r.lrec.billed - openingTotals.billed, r.chg.assignedCount ? r.chg.total - r.chg.unbilledTotal : 0, 0.02),
     r.chg.total + ' total, ' + r.chg.unbilledTotal + ' unbilled');
 }
 

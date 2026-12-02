@@ -61,7 +61,7 @@ await page.waitForTimeout(400);
       bills: bills.length,
       seeded: seeded.length,
       // The migration must reproduce each invoice's old `paid` figure exactly.
-      matches: bills.map(b => {
+      matches: bills.filter(b => !b.sampleKey).map(b => {
         const sum = seeded.filter(t => t.invoiceId === b.id).reduce((a, t) => a + t.amount, 0) / 100;
         // An invoice declares its opening money either as `paid` or as status Paid for the full amount.
         const expected = b.paid != null ? b.paid : (b.status === 'Paid' ? b.amount : 0);

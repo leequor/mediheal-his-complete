@@ -9,7 +9,7 @@
 //
 // DEMONSTRATION ONLY. Client-side session, synthetic records, no server. docs/AUTH.md.
 (function () {
-  var S = HIS.store, A = HIS.audit;
+  var S = HIS.store, A = HIS.audit, sampleReady = false, sampleError = null;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return HIS.kit.esc(s); };
@@ -93,6 +93,33 @@
     return "<section class='pt-block'><div class='pt-block-h'><h2>" + esc(title) + '</h2>' +
       (action || '') + "</div><div class='pt-block-b'>" + body + '</div></section>';
   }
+  function allows(ctx, scope) { return HIS.registry.portalAllows(ctx.patient.id,scope); }
+  function restriction() { return empty('Not authorized for this information', 'Choose an available section or contact Registration about your access.'); }
+  function disclosure(title, body) {
+    return "<details data-secondary"+(window.matchMedia('(min-width: 901px)').matches ? ' open' : '')+
+      "><summary>"+esc(title)+"</summary><div class='pt-disclosure-body'>"+body+'</div></details>';
+  }
+  function group(id, title, body, action) {
+    return "<section class='pt-record-group'><h2 id='"+id+"'>"+esc(title)+'</h2>'+(action || '')+"<div class='pt-group-grid'>"+body+'</div></section>';
+  }
+  function index(groups) {
+    return "<nav class='info-section-index' aria-label='Sections on this page'>"+groups.map(function (g) {
+      return "<button type='button' data-info-section='"+g[0]+"'>"+esc(g[1])+'</button>';
+    }).join('')+'</nav>';
+  }
+  function secondaryBlock(node, title) {
+    var body = node.querySelector('.pt-block-b');
+    if (body) body.innerHTML = disclosure(title,body.innerHTML);
+  }
+  function subheadings(root) {
+    root.querySelectorAll('h2').forEach(function (h) { var sub=document.createElement('h3'); sub.innerHTML=h.innerHTML; h.replaceWith(sub); });
+  }
+  function people(ctx) {
+    return block('People you can view',ctx.all.map(function (s) {
+      return "<div class='pt-dep'><div><b>"+esc(s.patient.name)+'</b><small>'+esc(s.patient.id)+'</small></div>'+
+        (s.patient.id===ctx.patient.id ? badge('Viewing','info') : "<button class='pt-btn sm' data-subject='"+esc(s.patient.id)+"'>View record</button>")+'</div>';
+    }).join(''));
+  }
   function manilaHour() { return Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila', hour: '2-digit', hour12: false })); }
   function greeting() {
     var h = manilaHour();
@@ -123,6 +150,13 @@
 
   R.home = function (ctx) {
     var p = ctx.patient;
+    if (ctx.via === 'guardian') {
+      var overview = "<h1 class='pt-h1'>"+esc(p.name)+"</h1><p class='pt-sub'>"+esc(p.id)+' · viewing as '+esc(ctx.link.relationship.toLowerCase())+'</p>';
+      if (allows(ctx,'billing')) { var totals=invoiceSummary(p.id); overview+=block('Billing',"<p>Total amount due <b>"+money(Math.max(0,totals.balance))+"</b></p><a class='pt-link' href='#billing'>View billing</a>"); }
+      if (allows(ctx,'appointments')) overview+=block('Appointments',"<p>"+plural(HIS.registry.appointmentsFor(p.id).length,'appointment')+" on file</p><a class='pt-link' href='#appts'>View appointments</a>");
+      if (allows(ctx,'medical')) overview+=block('Medical record',"<p>View recorded care and released results.</p><a class='pt-link' href='#medical'>View medical record</a>");
+      return overview+people(ctx);
+    }
     var appts = HIS.registry.appointmentsFor(p.id);
     var up = appts.filter(function (a) { return a.status === 'Confirmed' || a.status === 'Pending'; });
     var inv = invoiceSummary(p.id);
@@ -179,6 +213,7 @@
   };
 
   R.appts = function (ctx) {
+    if (!allows(ctx,'appointments')) return restriction();
     var p = ctx.patient;
     var all = HIS.registry.appointmentsFor(p.id);
     var mode = ctx.ui.apptMode || 'all';
@@ -215,6 +250,7 @@
   };
 
   R.medical = function (ctx) {
+    if (!allows(ctx,'medical')) return restriction();
     var p = ctx.patient;
     var c = consultFor(p.id), plan = planFor(p.id), nurse = nursingFor(p.id);
     // Only a VALIDATED result may be shown to the patient. An entered draft is the laboratory's
@@ -294,11 +330,42 @@
         }).join('') + '</tbody></table>';
     }
     h += block('Laboratory results', labBody);
-    h += HIS.patientHistory.renderBackground(p.id);
-    return h;
+    var source=document.createElement('div'); source.innerHTML=h;
+    var panels=Array.prototype.slice.call(source.querySelectorAll(':scope > .pt-block'));
+    panels.forEach(function (panel) {
+      var heading=panel.querySelector('h2');
+      if (heading && heading.textContent === 'Medication administration') secondaryBlock(panel,'View recorded doses');
+      if (heading && /^Consultation /.test(heading.textContent)) {
+        var body=panel.querySelector('.pt-block-b'), detail=document.createElement('div');
+        // Preserve complaint/assessment on the surface; disclose the existing vitals/visit rows.
+        Array.prototype.slice.call(body.children).slice(1).forEach(function (n) { detail.appendChild(n); });
+        if (detail.children.length) body.insertAdjacentHTML('beforeend',disclosure('Vital signs and visit details',detail.innerHTML));
+      }
+      subheadings(panel); panel.remove();
+    });
+    var chart=HIS.patientHistory.get(p.id), bg=chart && chart.background;
+    var pairs=function (rows) { return "<dl class='pt-kv'>"+rows.map(function (r) { return '<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1] || 'Not recorded')+'</dd></div>'; }).join('')+'</dl>'; };
+    var background=block('Medical and family history', bg ? pairs([['Medical history',p.conditions || bg.medical],['Surgical history',bg.surgical],['Family history',bg.family]]) : empty('Background history not recorded','Your care team can document this during assessment.'));
+    background+=block('Lifestyle, prevention and support',disclosure('View background details',bg ? pairs([['Lifestyle',bg.social],['Prevention',bg.prevention],['Support',bg.support]]) : '<p>Not recorded.</p>'));
+    background+=block('Reported home medicines',bg ? '<p>'+esc(bg.homeMedicines)+'</p>' : '<p>Not recorded.</p>');
+    var bgRoot=document.createElement('div'); bgRoot.innerHTML=background; subheadings(bgRoot);
+    var visits=HIS.patientHistory.visits(p.id);
+    var timeline=visits.length ? "<ol class='pt-visit-list'>"+visits.map(function (v) {
+      var bill=v.invoiceId && HIS.registry.invoicesFor(p.id).filter(function (b) { return b.id===v.invoiceId; })[0];
+      return '<li'+(v.sampleKey ? " data-visit-key='"+esc(v.sampleKey)+"'" : '')+'><time datetime="'+esc(v.date)+'">'+esc(manilaDate(v.date))+'</time><h3>'+esc(v.title)+'</h3><p>'+esc(v.provider || 'Care team not recorded')+' · '+esc(v.status)+'</p>'+
+        (v.summary ? '<p>'+esc(v.summary)+'</p>' : '')+
+        (bill ? "<div class='pt-visit-billing'><span>"+esc(bill.id)+' · '+esc(HIS.ledger.statusOf(bill))+"</span><button type='button' class='pt-link' data-invoice='"+esc(bill.id)+"'>View statement</button></div>"+disclosure('Billing details','<p>Total charges '+money(HIS.ledger.invoiceAmount(bill))+' · Payments '+money(HIS.ledger.paidOf(bill))+' · Amount due '+money(Math.max(0,HIS.ledger.balanceOf(bill)))+'</p>') : '')+'</li>';
+    }).join('')+'</ol>' : empty('No previous visits recorded','Your completed visits will appear here.');
+    var careSummary=block('Recorded care and next step',pairs(chart ? chart.present.filter(function (r) { return ['Recorded diagnosis / plan','Recorded next step','Latest recorded observations'].indexOf(r[0])>=0; }) : []));
+    var summaryRoot=document.createElement('div'); summaryRoot.innerHTML=careSummary; subheadings(summaryRoot);
+    return source.innerHTML+index([['pt-current','Current care'],['pt-background','Health background'],['pt-history','Visit history']])+
+      group('pt-current','Current care',summaryRoot.innerHTML+panels.map(function (n) { return n.outerHTML; }).join(''))+
+      "<div data-patient-history='"+esc(p.id)+"'>"+group('pt-background','Health background',"<p class='pt-group-note'>"+(bg ? 'Sample history · all entries fictional. ' : '')+'Home medicines are reported history, separate from prescription orders.</p>'+bgRoot.innerHTML)+
+      group('pt-history','Visit history',timeline)+'</div>';
   };
 
   R.billing = function (ctx) {
+    if (!allows(ctx,'billing')) return restriction();
     var p = ctx.patient;
     var inv = invoiceSummary(p.id);
     var bills = inv.bills;
@@ -321,7 +388,7 @@
 
     bills.forEach(function (b) {
       var paid = HIS.ledger.paidOf(b), bal = HIS.ledger.balanceOf(b), st = HIS.ledger.statusOf(b);
-      var items = b.items || [];
+      var items = ctx.via === 'guardian' && !allows(ctx,'medical') ? [] : b.items || [];
       var body = "<div class='pt-invoice-summary'><span>" + (bal <= 0 ? 'No payment due' : 'Amount due for this invoice') + "</span><b>" + money(Math.max(0, bal)) + "</b></div><table class='pt-tbl' tabindex='0'><thead><tr><th>Charge</th><th class='num'>Qty</th><th class='num'>Rate</th><th class='num'>Amount</th></tr></thead><tbody>";
       if (items.length) {
         body += items.map(function (r) {
@@ -349,8 +416,8 @@
                 t.status === 'posted' ? 'ok' : t.status === 'pending' ? 'warn' : 'off') + '</td></tr>';
           }).join('') + '</tbody></table>';
       }
-      h += block('Invoice ' + b.id + ' \u00b7 ' + b.date + ' \u00b7 ' + b.dept,
-        body, statusBadge(st) + " <button class='pt-btn sm' data-doc='statement:" + esc(b.id) + "'>Download</button>");
+      h += "<div data-bill='"+esc(b.id)+"' tabindex='-1'>"+block('Invoice ' + b.id + ' \u00b7 ' + b.date + ' \u00b7 ' + (ctx.via === 'guardian' && !allows(ctx,'medical') ? 'Patient account' : b.dept),
+        body, statusBadge(st) + (allows(ctx,'documents') ? " <button class='pt-btn sm' data-doc='statement:" + esc(b.id) + "'>Download</button>" : ''))+'</div>';
     });
 
     // The payment channels Filipino patients actually use, named the way they appear at a cashier.
@@ -362,6 +429,7 @@
   };
 
   R.docs = function (ctx) {
+    if (!allows(ctx,'documents')) return restriction();
     var p = ctx.patient;
     var appts = HIS.registry.appointmentsFor(p.id);
     var bills = HIS.registry.invoicesFor(p.id);
@@ -372,16 +440,18 @@
 
     var tiles = [];
     appts.forEach(function (a, i) {
+      if (!allows(ctx,'appointments')) return;
       tiles.push({ id: 'slip:' + i, title: 'Appointment slip', sub: a.when + ' \u00b7 ' + a.kind });
     });
     bills.forEach(function (b) {
+      if (!allows(ctx,'billing')) return;
       tiles.push({ id: 'statement:' + b.id, title: 'Statement ' + b.id, sub: 'Amount due ' + money(Math.max(0, HIS.ledger.balanceOf(b))) + ' \u00b7 ' + HIS.ledger.statusOf(b) });
       HIS.ledger.forInvoice(b.id).filter(function (t) { return t.status === 'posted' && t.kind === 'payment'; }).forEach(function (t) {
         tiles.push({ id: 'receipt:' + t.id, title: 'Receipt ' + t.id, sub: money(HIS.ledger.toPesos(t.amount)) + ' \u00b7 ' + t.method });
       });
     });
     var plan = planFor(p.id);
-    if (plan && plan.f) tiles.push({ id: 'plan', title: 'Treatment summary', sub: plan.f.pdx });
+    if (plan && plan.f && allows(ctx,'medical')) tiles.push({ id: 'plan', title: 'Treatment summary', sub: plan.f.pdx });
 
     if (!tiles.length) {
       h += block('Available documents', empty('No documents yet', 'Documents appear once you have an appointment, an invoice or a treatment plan.'));
@@ -395,6 +465,7 @@
   };
 
   R.me = function (ctx) {
+    if (!allows(ctx,'medical')) return restriction()+people(ctx);
     var p = ctx.patient;
     var a = sessionAccount();
     var ad = p.address || {}, em = p.emergency || {}, ph = p.philhealth || {}, hm = p.hmo || {};
@@ -429,7 +500,7 @@
       '<div><dt>Mobile</dt><dd>' + esc(em.mobile || '\u2014') + '</dd></div>' +
       '</dl>');
 
-    h += block('Coverage', "<dl class='pt-kv'>" +
+    if (allows(ctx,'billing')) h += block('Coverage', "<dl class='pt-kv'>" +
       '<div><dt>PhilHealth number</dt><dd>' + esc(ph.no || '\u2014') + '</dd></div>' +
       '<div><dt>Membership category</dt><dd>' + esc(ph.category || '\u2014') + '</dd></div>' +
       '<div><dt>Eligibility</dt><dd>' + statusBadge(ph.eligibility || 'Not checked') + '</dd></div>' +
@@ -468,7 +539,20 @@
           (r.note ? '<tr class="pt-note-row"><td colspan="4"><b>Note from staff:</b> ' + esc(r.note) + '</td></tr>' : '');
       }).join('') + '</tbody></table>'
       : empty('No requests yet', 'Anything you send appears here with its status until it is closed.'));
-    return h;
+    var source=document.createElement('div'); source.innerHTML=h;
+    var personal=[],coverage=[],requests=[];
+    source.querySelectorAll(':scope > .pt-block').forEach(function (panel) {
+      var title=panel.querySelector('h2').textContent;
+      if (title==='Address') secondaryBlock(panel,'View address');
+      subheadings(panel);
+      (title==='Coverage' ? coverage : /Request a correction|Your requests/.test(title) ? requests : personal).push(panel.outerHTML);
+      panel.remove();
+    });
+    var correction="<button type='button' class='pt-link pt-group-action' data-info-section='pt-corrections'>Request a correction</button>";
+    return source.innerHTML+index([['pt-personal','Personal & contact'],['pt-coverage','Coverage'],['pt-corrections','Correction requests']])+
+      group('pt-personal','Personal & contact',personal.join(''),correction)+
+      group('pt-coverage','Coverage',coverage.join('') || restriction(),allows(ctx,'billing') ? correction : '')+
+      group('pt-corrections','Correction requests',requests.join(''));
   };
 
   function reqBadge(status) {
@@ -479,6 +563,9 @@
 
   // ---- document generation --------------------------------------------------------------------
   function buildDoc(id, ctx) {
+    if (!allows(ctx,'documents')) return null;
+    var scope = id.indexOf('slip:')===0 ? 'appointments' : id==='plan' ? 'medical' : 'billing';
+    if (!allows(ctx,scope)) return null;
     var p = ctx.patient, rows = [];
     var head = function (title) {
       rows.push(['MEDIHEAL MEDICAL CENTER', 14, 22]);
@@ -509,10 +596,10 @@
       var b = HIS.registry.invoicesFor(p.id).filter(function (x) { return x.id === bid; })[0];
       if (!b) return null;
       head('STATEMENT OF ACCOUNT - ' + b.id);
-      rows.push(['Invoice date: ' + b.date + '   Department: ' + b.dept, 9, 18]);
+      rows.push(['Invoice date: ' + b.date + (allows(ctx,'medical') ? '   Department: ' + b.dept : ''), 9, 18]);
       rows.push(['TOTAL AMOUNT DUE: PHP ' + Math.max(0, HIS.ledger.balanceOf(b)).toLocaleString('en-PH', {minimumFractionDigits:2,maximumFractionDigits:2}), 18, 30]);
       rows.push(['After payments, coverage and discounts', 9, 18]);
-      (b.items || []).forEach(function (r) {
+      (allows(ctx,'medical') ? b.items || [] : []).forEach(function (r) {
         rows.push([String(r[0]).slice(0, 62), 9, 13]);
         rows.push(['    ' + r[1] + ' x ' + Number(r[2]).toLocaleString('en-PH') + ' = PHP ' + amount(r[3]), 9, 13]);
       });
@@ -534,7 +621,7 @@
     if (id.indexOf('receipt:') === 0) {
       var tid = id.split(':')[1];
       var t = HIS.ledger.all().filter(function (x) { return x.id === tid; })[0];
-      if (!t || t.kind !== 'payment' || t.status !== 'posted') return null;
+      if (!t || t.patientId !== p.id || !HIS.registry.invoicesFor(p.id).some(function (b) { return b.id===t.invoiceId; }) || t.kind !== 'payment' || t.status !== 'posted') return null;
       head('PAYMENT RECEIPT - ' + t.id);
       rows.push(['Invoice: ' + t.invoiceId, 10, 15]);
       rows.push(['Date: ' + manilaDate(t.at, true), 10, 15]);
@@ -585,6 +672,8 @@
       return;
     }
 
+    if (!sampleReady) { $('#pt-stage').textContent='Loading your record…'; return; }
+
     var ctx = current();
     if (!ctx) {
       // Signed in but no patient record linked: a real state, stated rather than hidden.
@@ -604,6 +693,8 @@
     $('#pt-av').textContent = initials(ctx.patient.name);
 
     $$('.pt-sidenav a[data-nav]').forEach(function (a) {
+      var scope={appts:'appointments',medical:'medical',billing:'billing',docs:'documents',me:'medical'}[a.dataset.nav];
+      a.hidden=!!scope && !HIS.registry.portalAllows(ctx.patient.id,scope);
       var active = a.dataset.nav === id;
       a.classList.toggle('on', active);
       if (active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -613,13 +704,21 @@
     $('#pt-stage').innerHTML = fn({ patient: ctx.patient, via: ctx.via, link: ctx.link, all: subjects(), ui: UI });
     bindStage();
     window.scrollTo(0, 0);
+    if (UI.invoiceId && id==='billing') {
+      var bill=Array.prototype.find.call($('#pt-stage').querySelectorAll('[data-bill]'),function (n) { return n.dataset.bill===UI.invoiceId; });
+      UI.invoiceId=null;
+      if (bill) { bill.focus({preventScroll:true}); bill.scrollIntoView({block:'start'}); }
+    }
+    if (sampleError) showHistoryError(sampleError);
   }
 
   function bindStage() {
     var stage = $('#pt-stage');
     stage.onclick = function (e) {
       var t = e.target.closest('[data-subject]');
-      if (t) { setSubject(t.dataset.subject); paint(); return; }
+      if (t) { UI.invoiceId=null; setSubject(t.dataset.subject); paint(); return; }
+      var invoice=e.target.closest('[data-invoice]');
+      if (invoice) { var ctx=current(); if (!ctx || !allows(ctx,'billing')) return; UI.invoiceId=invoice.dataset.invoice; location.hash='#billing'; return; }
       var m = e.target.closest('[data-apptmode]');
       if (m) { UI.apptMode = m.dataset.apptmode; paint(); return; }
       var d = e.target.closest('[data-doc]');
@@ -641,6 +740,8 @@
   }
 
   function sendRequest() {
+    var subject=current();
+    if (!subject || !allows(subject,'medical')) { paint(); return; }
     var ta = $('#pt-req'), err = $('#pt-req-err'), field = $('#pt-req-field');
     var text = ta ? ta.value.trim() : '';
     if (err) err.textContent = '';
@@ -655,6 +756,16 @@
     if (ta) ta.value = '';
     HIS.kit.toast('Request ' + r.request.id + ' sent to Registration.');
     paint();
+  }
+
+  function showHistoryError(error) {
+    var stage=$('#pt-stage');
+    if (!stage) return;
+    var notice=document.createElement('div'); notice.className='pt-banner'; notice.setAttribute('role','alert'); notice.dataset.sampleActivityError='true';
+    notice.textContent='Sample visit history could not be loaded. '+(error || 'Please retry.');
+    var retry=document.createElement('button'); retry.type='button'; retry.className='pt-link'; retry.dataset.sampleActivityRetry='true'; retry.textContent='Retry history';
+    retry.onclick=function () { retry.disabled=true; HIS.sampleActivity.ensure().then(function (r) { sampleError=r.ok ? null : r.error; paint(); }); };
+    notice.appendChild(retry); stage.prepend(notice);
   }
 
   // ---- sign-in / sign-up / recovery -----------------------------------------------------------
@@ -995,7 +1106,11 @@
     };
 
     window.addEventListener('hashchange', paint);
-    paint();
+    $('#pt-stage').textContent='Loading your record…';
+    HIS.sampleActivity.ready.then(function (result) {
+      sampleReady=true; sampleError=result.ok ? null : result.error;
+      paint();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

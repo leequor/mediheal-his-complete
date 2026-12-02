@@ -832,3 +832,9 @@ a successful one refreshes the claim rather than dropping back to the register.
 
 The claim dialog was the only overlay with no Escape handler. It has one now, and it unregisters on
 close.
+
+## 23. Grouped patient portal records - 2026-12-02
+
+Owner approved the grouped portal design in session 60 with “go”. Medical Record groups Current care, Health background and Visit history; My Profile groups Personal & contact, Coverage and Correction requests. Group geometry is Addition (not in Figma), ESTIMATED, using existing blue/marble identity and tokens. Group links wrap and focus their headings. Secondary details initially collapse at <=900px without resetting user choices on resize.
+
+Desktop and 390px screenshots, expanded details, restricted documents and an empty patient were visually inspected. 320px reflow and all group focus targets pass. The visual-check command ran, but historical baseline PNGs are absent, so no historical pixel-equivalence claim is made. Local preview only; see session60 addendum for exact checks and artifacts.

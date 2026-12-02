@@ -366,3 +366,11 @@ Departments page crashed for the department head, and the dashboard read `.name`
 - HIS.attendancePeriod owns payroll attendance, including clock corrections and approved leave. HR reopens and verifies; Accounting computes and releases. Added staff receive submitted timesheets and require pay setup.
 - Pharmacy verification precedes dispensing; quantities/prices are finite. Encounter, invoice, charge and claim patients must agree.
 - HIS.store.atomic stages related writes and restores prior bytes after a storage-write failure. This provides neither simultaneous-tab locking nor crash recovery. All clinical/configuration keys are registered for explicit reset.
+
+## Grouped portal shared history - 2026-12-02
+
+The registry coordinates three fixed fictional Isabel visits through domain-owned import helpers. Each versioned sampleKey links one appointment, completed encounter, invoice opening amount and posted-centavo historical payment. Registry owns appointments, encounters.js owns episodes, data-billing.js owns invoices, ledger.js owns transactions, and audit.js owns import history. No extra charge rows are created. Existing IDs and reversals remain authoritative.
+
+HIS.sampleActivity.ready and ensure() run inside the existing exclusive/transaction boundary. Relevant staff consumers await initialization; a visible failure offers retry, and successful retry reloads cached consumers. Partial references must agree before absent records are appended. Unknown/owner-entered identities receive no sample enrichment. The read-only patientHistory.visits() joins explicit IDs and sorts instants by Asia/Manila calendar date.
+
+Portal authorization uses the current account and active selected-subject category grants. Medical timeline financial fields additionally require billing; guardian downloads additionally require documents plus the document category. Displayed totals and statuses always come from HIS.ledger.
