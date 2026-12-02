@@ -17,3 +17,13 @@
 ## Release verification continuation — 2026-12-02 13:34 Asia/Manila
 
 - Start: resume the session 59 release, rerun the focused and required final checks, stage only patient-history files and the matching append-only status/log entries, then publish to the existing demo and verify the deployed result. Preserve all unrelated local edits and deliverables.
+
+## Publication and live verification — 2026-12-02
+
+- Committed the patient-history feature as `d9d30b8` and pushed it to `leequor/mediheal-his-complete:main` as a fast-forward from `2ae59c5`. Only the patient-history JS/CSS, profile/consultation/portal integrations, regression test, design note and patient-history status entry were included. The unrelated reports, renovation evidence and deliverables remain unstaged in the worktree.
+- GitHub Actions workflow `Deploy website to GitHub Pages`, run `46819766727` for head `d9d30b8764dde1cc87656c8560355e6260bc4f91`, completed with `success`.
+- Existing deployed-browser suite: `node scripts/deployed-check.mjs` — 29 passed, 0 failed. Live site: `https://leequor.github.io/mediheal-his-complete/`.
+- Compared all 9 changed runtime files (five JS modules, one CSS file and three HTML pages) fetched from the live site against `git show HEAD:<path>`; every response was HTTP 200 and byte-identical.
+- Deployed-browser patient-history check confirmed the fictional-history label, previous visits and the Cardiology follow-up entry in the staff profile; the patient account's medical portal showed its own history. At 390px the profile chart rendered without horizontal overflow; no page errors were recorded. Screenshots inspected: `C:/Users/nekoc/AppData/Local/Temp/opencode/patient-history-live/profile-1440.png`, `profile-390.png`, and `portal-medical-1440.png`.
+- Existing local focused results remain patient history 39/0, portal 40/0, clinical 53/0, profile actions 41/0, design lint 26 pages/0 findings and smoke 28 pages clean. Historical baseline PNGs remain unavailable; no pixel-diff claim is made. No test patient records were created, and no real patient data was added.
+- Publication and live verification are complete. Preserve the unrelated dirty report/document work; no additional application changes are pending.
