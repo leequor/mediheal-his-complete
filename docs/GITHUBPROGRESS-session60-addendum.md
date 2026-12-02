@@ -12,3 +12,11 @@
 
 - Owner confirmed synthetic past appointments and billing records should be added to shared demo stores for the linked patient, so patient and staff views/reporting remain consistent.
 - UI approach is still undecided. Next: propose two layout structures for Medical Record and My Profile, then write a design document for approval before implementation.
+
+## Layout approaches — 2026-12-02
+
+- Recommended: keep the existing top-level portal navigation, group the Medical Record around current care, background and a shared chronological visit/billing timeline, and group My Profile into identity/contact, care coverage and requests. Preserve the existing in-page section index and use native disclosure only for secondary detail on narrow screens.
+- Alternative: add nested tabs/sub-views within Medical Record and My Profile. This reduces page length but adds another navigation layer and hides content behind extra interactions.
+- Asked the owner to select the page-structure approach. No product code has been changed; implementation waits for the design approval gate.
+
+2026-12-02 Asia/Manila — Turn 2 start: continue the pending page-structure decision. Preserve the existing portal navigation and design tokens; no product code or layout changes before owner selection and design approval.
