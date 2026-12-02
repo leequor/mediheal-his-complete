@@ -26,3 +26,5 @@
 - Rechecked the current Medical Record, My Profile and common section-index implementation against the discovery notes. The two options remain grouped sections with selective disclosure (recommended) or nested tabs with shorter individual views.
 - Presenting the two approaches for selection; no application files, patient records or shared totals changed. No runtime tests required for this documentation-only turn. No push or deployment performed.
 - Next: owner selects a layout, then prepare the concrete design proposal covering the page organization and additive shared-history migration.
+
+2026-12-02 Asia/Manila — Turn 3 start: owner selected option 1, grouped sections. Prepare a concrete design proposal for Medical Record, My Profile and Isabel's additive shared history; retain existing visual identity and access boundaries. Selection approves the approach; the written proposal is the next review artifact.
